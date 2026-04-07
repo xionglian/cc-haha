@@ -30,9 +30,13 @@ const zhSidebar = [
     collapsed: false,
     items: [
       { text: '概览', link: '/memory/' },
+      { text: '学习路径（先读）', link: '/memory/00-reading-guide' },
       { text: '使用指南', link: '/memory/01-usage-guide' },
-      { text: '实现原理', link: '/memory/02-implementation' },
-      { text: 'AutoDream 记忆整合', link: '/memory/03-autodream' },
+      { text: '场景与流程', link: '/memory/02-scenarios-and-flows' },
+      { text: '实现原理', link: '/memory/03-implementation' },
+      { text: 'AutoDream 记忆整合', link: '/memory/04-autodream' },
+      { text: '竞品对比', link: '/memory/05-competitive-comparison' },
+      { text: '外部资料与对照', link: '/memory/06-external-reading' },
     ],
   },
   {
@@ -96,8 +100,8 @@ const enSidebar = [
     items: [
       { text: 'Overview', link: '/en/memory/' },
       { text: 'Usage Guide', link: '/en/memory/01-usage-guide' },
-      { text: 'Implementation', link: '/en/memory/02-implementation' },
-      { text: 'AutoDream', link: '/en/memory/03-autodream' },
+      { text: 'Implementation', link: '/en/memory/03-implementation' },
+      { text: 'AutoDream', link: '/en/memory/04-autodream' },
     ],
   },
   {

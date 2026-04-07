@@ -1,277 +1,245 @@
-# Claude Code 记忆系统 — 使用指南
+# 记忆与上下文 — 使用指南
 
-> 让 Claude Code 跨会话记住你是谁、你偏好什么、项目正在发生什么。
+> 面向 **cc-haha** 使用者：说明各机制**路径在哪、如何开关、何时写盘**。**记忆如何进模型、磁盘→API 总表、易混概念、moth_copse** 等 **只**在 [index.md · 统一梳理](./index.md#统一梳理读入写回与易混对照) 详述；本页 **不重复**。[概念地图](./index.md)、[阅读顺序](./00-reading-guide.md)；**`queryLoop` 时间线**见 [02](./02-scenarios-and-flows.md)；实现见 [03](./03-implementation.md)。
 
-<p align="center">
-<a href="#一什么是记忆系统">记忆系统</a> · <a href="#二四种记忆类型">四种记忆类型</a> · <a href="#三如何触发记忆保存">触发保存</a> · <a href="#四记忆存储在哪里">存储位置</a> · <a href="#五如何管理记忆">管理记忆</a> · <a href="#六记忆的生命周期">生命周期</a> · <a href="#七快速参考">快速参考</a>
-</p>
-
-![记忆系统概览](./images/01-memory-overview.png)
+**导航**：[CLAUDE.md](#一说明文件-claudemd-体系) · [自动记忆](#二自动记忆-auto-memory) · [团队与子代理](#三团队记忆与子代理记忆) · [会话与压缩](#四会话-session-memory-与压缩) · [写入](#五何时写入磁盘记忆) · [与统一梳理的衔接](#六与-index-统一梳理的衔接) · [路径与开关](#七路径环境变量与开关) · [管理](#八管理与编辑) · [生命周期](#九生命周期简图) · [速查](#十快速参考)
 
 ---
 
-## 一、什么是记忆系统？
+## 一、说明文件（CLAUDE.md 体系）
 
-Claude Code 的记忆系统是一套**基于文件的持久化知识库**，让 Claude 能够跨越多次对话，持续积累对你和你的项目的理解。
+### 1.1 加载顺序（摘要）
 
-核心理念：**只记住无法从代码中推断出来的东西。**
+`src/utils/claudemd.ts` 文件头注释中的顺序：
 
-| 记住 | 不记住 |
-|------|--------|
-| 你是数据科学家，关注日志系统 | 代码架构、文件结构 |
-| "不要 mock 数据库" | Git 历史、谁改了什么 |
-| 周四后冻结非关键合并 | 已有的 CLAUDE.md 内容 |
-| Bug 跟踪在 Linear 的 INGEST 项目 | 调试方案（修复已在代码里） |
+1. Managed（如组织级托管说明）  
+2. User — `~/.claude/CLAUDE.md`  
+3. Project — 自当前目录向上：`CLAUDE.md`、`.claude/CLAUDE.md`、`.claude/rules/*.md`  
+4. Local — 各层 `CLAUDE.local.md`  
 
----
+**越靠近当前工作目录、越晚加载的片段，在拼接结果里越靠后**，模型往往更重视。
 
-## 二、四种记忆类型
+**嵌套 worktree**：若当前目录在「主仓里的 worktree」内，向上遍历时可能同时经过主仓与 worktree 根；实现会**跳过**主仓工作树中、与 worktree 内已检出内容重复的 **Project** 级 `CLAUDE.md`/rules，减少重复注入；**`CLAUDE.local.md` 仍会加载**（见 `claudemd.ts` 注释及 issue #29599）。
 
-![四种记忆类型](./images/02-memory-types.png)
+### 1.2 `@` 引用
 
-Claude Code 将记忆严格分为四类：
+说明类 Markdown 中可用 **`@路径`** 拉入额外文本（相对路径、`~/`、`/`）。循环引用会被阻止；缺失文件可静默跳过。递归 `@` 的深度上限以 [官方 Memory 页](https://docs.anthropic.com/en/docs/claude-code/memory) 为准。
 
-### 1. User（用户画像）
+### 1.3 与 auto-memory 分工
 
-记录你的角色、目标、技能水平和偏好，帮助 Claude 调整协作方式。
+| 更适合放在… | 场景 |
+|-------------|------|
+| `CLAUDE.md` / rules | 团队共识、稳定规范、可审查的约定 |
+| `memory/` 主题文件 | 对话里才出现、难以从仓库直接推断的偏好与事实 |
 
-```
-用户说：我写了十年 Go，但这是第一次碰这个仓库的 React 部分
-Claude 保存：深厚 Go 经验，React 新手 — 用后端类比解释前端概念
-```
+### 1.4 `/memory` 命令
 
-### 2. Feedback（行为反馈）
-
-你对 Claude 工作方式的纠正或肯定。这类记忆让 Claude 不会犯同样的错。
-
-```
-用户说：别在回复末尾总结你做了什么，我能看 diff
-Claude 保存：用户要求简洁回复，不要尾部摘要
-```
-
-**重要**：不只记录纠正，也记录肯定。如果 Claude 做了一个非显而易见的选择而你认可了，也会被记住。
-
-### 3. Project（项目动态）
-
-无法从代码或 Git 历史中推导出的项目上下文：谁在做什么、为什么、截止日期。
-
-```
-用户说：我们周四后冻结所有非关键合并，移动团队要切发布分支
-Claude 保存：2026-03-05 起合并冻结，标记该日期后的非关键 PR 工作
-```
-
-**注意**：Claude 会将相对日期（"周四"）转换为绝对日期（"2026-03-05"），确保记忆不会过时失效。
-
-### 4. Reference（外部引用）
-
-指向外部系统中信息的指针：仪表板、工单系统、Slack 频道。
-
-```
-用户说：oncall 看的是 grafana.internal/d/api-latency 这个面板
-Claude 保存：grafana.internal/d/api-latency 是 oncall 延迟仪表板 — 编辑请求路径代码时检查
-```
+TUI 中 **`/memory`** 可打开选择器，跳转到用户/项目说明、自动记忆目录、（若开启）团队记忆、子代理记忆目录等，并用 `$VISUAL` / `$EDITOR` 编辑。界面中常可切换 auto-memory、AutoDream 等开关（写入用户级 `settings.json`，以实际 UI 为准）。
 
 ---
 
-## 三、如何触发记忆保存
+## 二、自动记忆（auto-memory）
 
-![记忆触发流程](./images/03-memory-trigger.png)
+### 2.1 目录与项目键
 
-### 方式一：自动提取（最常用）
-
-这是最主要的方式。**你不需要做任何事情**，Claude 会在每次对话结束时自动分析对话内容，提取值得记住的信息。
-
-工作流程：
-1. 你和 Claude 正常对话
-2. Claude 完成回复（没有工具调用时）
-3. 后台启动一个**记忆提取子代理**
-4. 子代理分析最近的对话内容
-5. 识别出值得保存的记忆
-6. 写入记忆文件 + 更新 MEMORY.md 索引
-
-终端会显示通知：
-```
-Memory updated in ~/.claude/projects/.../memory/feedback_testing.md · /memory to edit
+```text
+~/.claude/projects/<项目路径规范化键>/memory/
+├── MEMORY.md          ← 索引（有行数/字节上限）
+├── *.md               ← 主题记忆（YAML frontmatter + 正文）
+└── team/              ← 团队记忆（TEAMMEM 开启时）
+    ├── MEMORY.md
+    └── ...
 ```
 
-### 方式二：显式要求
+`<项目路径规范化键>` 与 **Git canonical root** 关联：**同一仓库多个 worktree 共用**同一 auto-memory 目录（见 `memdir/paths.ts` 注释）。
 
-直接告诉 Claude "记住这个"：
+### 2.2 `MEMORY.md` 索引
 
-```
-用户：记住，这个项目部署前必须运行 bun test
-Claude：[立即保存为 feedback 类型记忆]
-```
+- 设计为**一行一条指针**指向主题文件；提示里建议单行约 **150 字符**量级（与 `buildMemoryLines` 文案一致）。  
+- **硬限制**：最多约 **200 行**且约 **25KB**；超出则截断并附警告（`truncateEntrypointContent`）。
 
-### 方式三：/memory 命令
+### 2.3 四种 `type`（`src/memdir/memoryTypes.ts`）
 
-在终端输入 `/memory` 命令，会打开一个文件选择器，让你在编辑器中直接编辑记忆文件。
+| `type` | 含义 |
+|--------|------|
+| `user` | 用户角色、目标、背景、沟通偏好 |
+| `feedback` | 对模型工作方式的纠正或已验证的肯定 |
+| `project` | 无法仅从代码/Git 推出的协作与进度上下文 |
+| `reference` | 外部系统指针（工单、监控、文档站等） |
 
-```
-> /memory
-```
+系统提示会引导**不要**把可从当前仓库直接推断的信息写进长期记忆。
 
-这会列出所有可编辑的记忆文件（CLAUDE.md、CLAUDE.local.md、auto-memory 等），选择后用你的 `$EDITOR` 或 `$VISUAL` 打开。
+### 2.4 新鲜度
 
-### 方式四：/remember 命令
-
-输入 `/remember` 触发记忆审查技能，它会：
-- 审查所有自动记忆条目
-- 提议将合适的条目提升到 CLAUDE.md 或 CLAUDE.local.md
-- 检测重复、过时和冲突的记忆
-- **不会直接修改**，所有变更需要你批准
+在 `memoryFreshnessText` 中，**约一天以内**（按文件 mtime 换算的「天」——实现上对应 `memoryAgeDays` ≤ 1，即仍被视为 today / yesterday 的不提示）不附加说明；**更旧**的主题在被挂载时可能附带**陈旧提示**（`memoryFreshnessNote` 等，`memoryAge.ts`），引导模型先核对仓库再采信。
 
 ---
 
-## 四、记忆存储在哪里？
+## 三、团队记忆与子代理记忆
 
-### 目录结构
+### 3.1 团队记忆（TEAMMEM）
 
-```
-~/.claude/
-└── projects/
-    └── {项目路径哈希}/
-        └── memory/                    ← 自动记忆目录
-            ├── MEMORY.md              ← 索引文件（始终加载到上下文）
-            ├── user_role.md           ← 用户画像记忆
-            ├── feedback_testing.md    ← 行为反馈记忆
-            ├── project_freeze.md      ← 项目动态记忆
-            ├── reference_linear.md    ← 外部引用记忆
-            └── team/                  ← 团队共享记忆（如启用）
-                ├── MEMORY.md
-                └── ...
-```
+- 物理位置：**`memory/team/`**（`team/MEMORY.md` 为团队索引）。  
+- **依赖 auto-memory 总开关**：`isTeamMemoryEnabled` 会先判断 `isAutoMemoryEnabled`。  
+- 开启时提示可变为个人目录 + team 目录的双份说明（`buildCombinedMemoryPrompt`），并可有 **与服务端的 Pull/Push**（`services/teamMemorySync/`）。  
+- **同步前提（实现）**：需 **OAuth 已启用**（`isTeamMemorySyncAvailable()` 等价于 `isUsingOAuth()`，与仅用 API Key 的场景不同）；可按环境覆盖同步基址 **`TEAM_MEMORY_SYNC_URL`**。  
+- **语义摘要**：Pull 一般以**服务端为准**覆盖本地 key；Push 只上传**内容哈希相对服务端有变化**的条目；**仅删本地文件不会删除远端**，下次 Pull 可能恢复；含疑似密钥的文件会被**拒绝上传**（扫描规则见实现篇）。  
+- 路径校验、symlink 防护等见 [03-implementation.md § 七、十四](./03-implementation.md)。
 
-### 记忆文件格式
+### 3.2 子代理记忆
 
-每个记忆文件使用 YAML frontmatter + Markdown 内容：
-
-```markdown
----
-name: 测试策略偏好
-description: 集成测试必须使用真实数据库，不要 mock
-type: feedback
----
-
-集成测试必须使用真实数据库，不要 mock。
-
-**Why:** 上季度 mock 测试通过但生产环境迁移失败，mock/生产差异掩盖了问题。
-
-**How to apply:** 编写或审查测试时，确保数据库操作使用真实连接。
-```
-
-### MEMORY.md 索引文件
-
-MEMORY.md 是索引而不是内容。它**始终加载到上下文**中，每行一个条目：
-
-```markdown
-- [用户角色](user_role.md) — 数据科学家，关注可观测性/日志
-- [测试策略](feedback_testing.md) — 集成测试用真实数据库，不 mock
-- [合并冻结](project_freeze.md) — 2026-03-05 起冻结非关键合并
-- [Bug 追踪](reference_linear.md) — 流水线 bug 在 Linear INGEST 项目
-```
-
-**限制**：最多 200 行或 25KB，超出会被截断。
+- 按 **`scope`**：`user`（`~/.claude/agent-memory/<agentType>/`）、`project`（`<cwd>/.claude/agent-memory/`）、`local`（`<cwd>/.claude/agent-memory-local/`；若设 **`CLAUDE_CODE_REMOTE_MEMORY_DIR`** 则改为远端 `projects/<键>/agent-memory-local/`）。  
+- **agent 类型名**中的 **`:`**（如插件命名空间）在路径中会换成 **`-`**（Windows 兼容）。  
+- 使用 **`buildMemoryPrompt()`**：在同一段字符串内包含行为说明 + **`MEMORY.md` 正文**（子代理不走主会话的 `getClaudeMds` 链路）。  
+- 用户在消息里 **@ 某子代理** 且该代理配置了 `memory` 时，**相关记忆预取**会在该代理的记忆目录上执行，而不是默认的 auto-memory 目录（见 [02 · 第六节 §6.2](./02-scenarios-and-flows.md#62-相关记忆预取何时启动扫哪何时塞进转录)）。  
+- 官方 [Subagents](https://docs.anthropic.com/en/docs/claude-code/sub-agents) 亦提到子代理可维护独立持久记忆。
 
 ---
 
-## 五、如何管理记忆
+## 四、会话、Session Memory 与压缩
 
-### 让 Claude 遗忘
+### 4.1 会话与转录
 
-```
-用户：忘记关于合并冻结的记忆
-Claude：[找到并删除相关记忆文件和索引条目]
-```
+当前轮次依赖内存中的消息列表。项目下通常还有 **按会话的 JSONL 转录**；在部分功能开启时，提示里可能包含在转录目录 **grep** 的指引（见 `buildSearchingPastContextSection` 与 GrowthBook `tengu_coral_fern`）。
 
-### 让 Claude 忽略记忆
+### 4.2 Session Memory
 
-```
-用户：忽略记忆，从零开始
-Claude：[本次对话中不使用任何记忆内容]
-```
+与 **auto-memory** 不同：文件在 **Claude 项目会话目录**下，形如 **`~/.claude/projects/<项目键>/<sessionId>/session-memory/summary.md`**（`getSessionMemoryPath()`，与 JSONL 转录同属该会话树；**不是** `~/.claude/session-memory/`——后者仅用于下文的自定义模板/提示）。
 
-### 手动编辑
+- **何时会跑后台更新**：依赖 **`registerPostSamplingHook`**；**远程模式**（`getIsRemoteMode()`）下 **`initSessionMemory` 直接 return、不注册**；且须 **`autoCompact` 开启**（与 compact 管线绑定）。总开关为 GrowthBook **`tengu_session_memory`**（在 hook 运行时惰性判断）；阈值可被 **`tengu_sm_config`** 覆盖（详见 [03 § 十三](./03-implementation.md)）。  
+- 触发逻辑要求 **上下文 token 增长**达到配置阈值，并与 **工具调用次数**或「上一轮无 tool call」等条件组合（**token 阈值几乎始终必须满足**，避免过于频繁提取）。  
+- Fork 子代理**只能 Edit 这一份 `summary.md`**，不能使用其它工具写别处。  
+- **自定义**：默认模板与更新说明可从 **`~/.claude/session-memory/config/template.md`**、**`~/.claude/session-memory/config/prompt.md`** 覆盖（`loadSessionMemoryTemplate` / `loadSessionMemoryPrompt`）。  
+- **`/summary`** 命令会调用 **`manuallyExtractSessionMemory`**，**绕过**上述阈值立即更新摘要。  
+- **`/compact`** 在无自定义说明时，可优先尝试 **Session Memory compaction**。  
+- **Away Summary**（离开一会儿的 recap）会读取 **`getSessionMemoryContent()`**，并只取最近约 **30** 条消息作上下文（见 `awaySummary.ts`）。
 
-直接编辑 `~/.claude/projects/{hash}/memory/` 下的文件，或使用 `/memory` 命令。
+### 4.3 通用压缩（compact）
 
-### 禁用自动记忆
+- **`/compact`**、**autoCompact**、**microcompact** 等用于压缩**对话消息**，释放上下文窗口。  
+- **不会**替代或等同于对 `~/.claude/.../memory/` 的维护；那是 extract / AutoDream 等管道。  
+- 子代理在 token 超阈值时也可在**隔离上下文**内 compact，避免破坏主会话 UI 状态。  
+- **compaction 会清空 `getMemoryFiles` 缓存**时，InstructionsLoaded hook 的 reload reason 会记为 **`compact`** 而非误报为「新会话」（实现细节见 `claudemd.ts` 注释）。
 
-| 方法 | 做法 |
+---
+
+## 五、何时写入磁盘记忆
+
+### 5.1 自动提取（extractMemories）
+
+- 主会话**一轮结束**、在 **`handleStopHooks`** 中满足门控时 **fire-and-forget**（`feature('EXTRACT_MEMORIES')`、`isExtractModeActive()`、非子代理、`isBareMode()` 为假时才会调度；`extractMemories` 内部另会 `getIsRemoteMode()` 早退）。  
+- 使用 **fork 子代理**，工具权限：**可读全局，写仅限 auto-memory 目录**（与 AutoDream 共用 `createAutoMemCanUseTool`）。  
+- 若本段对话里主代理已经 **Edit/Write** 过 auto-memory，则**跳过**提取以免重复（`hasMemoryWritesSince`）。  
+- **远程模式**下实现可能直接 return（`getIsRemoteMode()`）。  
+- 非交互场景退出前可能 **`drainPendingExtraction`（默认最多等约 60s）**，避免进程退出时强杀 fork。  
+- 若 **`tengu_bramble_lintel`** 设为大于 1，提取会**按轮次节流**；**合并尾部运行**（`isTrailingRun`）会跳过该节流，以免积压上下文丢失。  
+- 提取提示要求子代理**不要用 grep/git 去验证**对话里已出现的事实（省 turn）。
+
+### 5.2 显式「记住……」
+
+主代理在系统提示指导下可直接 **Write/Edit** `memory/`；若未写，仍可能由 5.1 在回合末补上。
+
+### 5.3 `/remember`（Memory Review Skill）
+
+内置 Skill **remember**：跨层审阅并**只出提案、默认不直接改文件**（`src/skills/bundled/remember.ts`）。**本仓库**中该 Skill 仅在 **`USER_TYPE=ant`** 时注册；**默认本地构建可能没有 `/remember`**。
+
+### 5.4 AutoDream 与 `/dream`
+
+- **AutoDream**：时间间隔 + **其它会话**数量等条件满足后后台整理（见 [04-autodream.md](./04-autodream.md)）。  
+- **`/dream` Skill**：常受 **`KAIROS` / `KAIROS_DREAM`** 等功能开关控制，未必在当前构建启用。  
+- **KAIROS 日更日志**模式下，新内容写入 **`logs/YYYY/MM/YYYY-MM-DD.md`**；**`getKairosActive()` 为真时 AutoDream 在门控中被关闭**。
+
+---
+
+## 六、与 index「统一梳理」的衔接
+
+**规则线 / 材料线、`# claudeMd` 与 system memory 段、磁盘文件→API 总表、写回四条路径、`tengu_moth_copse`、易混对照、社区三层映射** 的 **唯一详述** 在 **[index.md · 统一梳理](./index.md#统一梳理读入写回与易混对照)**。请勿在 01/02 另找一长段重复说明。
+
+**本专节只列使用侧「例外」**（统一梳理已写主会话默认路径）：
+
+- **子代理**：`buildMemoryPrompt()`，**不**走主会话 `getClaudeMds`；路径与预取目录见 **§3.2**；预取行为细节见 [02 · §6.2](./02-scenarios-and-flows.md#62-相关记忆预取何时启动扫哪何时塞进转录)。  
+- **说明类 rules 处理细节**（globs、`@` 递归、`claudeMdExcludes`、HTML 注释剥离等）：实现集中在 `claudemd.ts`，门控与常量见 [03](./03-implementation.md)。  
+- **「本次不要用记忆」**：会话内当作 `MEMORY.md` 为空，**不删盘**（与 [index · 易混](./index.md#易混概念对照) 中「会话内约束」一致）。
+
+**时间线与 Phase A/B**（何时 prepend、何时 consume 预取、何时 `handleStopHooks`）见 [02](./02-scenarios-and-flows.md)。
+
+---
+
+## 七、路径、环境变量与开关
+
+### 7.1 自动记忆路径优先级（摘要）
+
+1. **`CLAUDE_COWORK_MEMORY_PATH_OVERRIDE`** — 完整目录绝对路径（不展开 `~`）。  
+2. **`settings.json` → `autoMemoryDirectory`** — 仅 **policy / flag / local / user**；**故意排除 projectSettings**（安全）。  
+3. 默认 **`getMemoryBaseDir()/projects/<sanitized-root>/memory/`**；`getMemoryBaseDir()` 优先 **`CLAUDE_CODE_REMOTE_MEMORY_DIR`**，否则 `~/.claude`。
+
+### 7.2 关闭或限制自动记忆
+
+| 手段 | 作用 |
 |------|------|
-| 环境变量 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` |
-| 设置文件 | `settings.json` 中 `"autoMemoryEnabled": false` |
-| 精简模式 | `--bare` 启动 / `CLAUDE_CODE_SIMPLE=1` |
+| `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` | 关闭 auto-memory 及依赖它的提取、AutoDream、remember、team sync 等 |
+| `settings.json` → `autoMemoryEnabled: false` | 用户显式关闭（源码注释称也支持 **project 级** opt-out，与 `autoMemoryDirectory` **不得来自 project** 不同） |
+| `CLAUDE_CODE_SIMPLE=1` 或 `--bare` | 精简模式：`SIMPLE` 下系统提示几乎只剩 CWD+日期（**无完整 memory 段**）；`bare` 关闭 stopHooks 内 prompt suggestion、**extract、AutoDream** 等 |
+| `CLAUDE_CODE_REMOTE=1` 且未设 `CLAUDE_CODE_REMOTE_MEMORY_DIR` | 远程无持久目录时关闭 auto-memory |
 
-### 自定义记忆目录
+`CLAUDE_CODE_DISABLE_AUTO_MEMORY` 若**已设置**为 `0` 或 `false`，在实现上视为显式**保持开启**（见 `paths.ts`）。
 
-在 `~/.claude/settings.json` 中设置：
+### 7.3 其它环境变量（摘要）
 
-```json
-{
-  "autoMemoryDirectory": "~/my-claude-memories"
-}
-```
-
-支持 `~/` 展开。出于安全考虑，项目级 `.claude/settings.json` **不允许**设置此项。
-
----
-
-## 六、记忆的生命周期
-
-![记忆生命周期](./images/04-memory-lifecycle.png)
-
-```
-对话中学到新信息
-      ↓
- 自动提取 / 显式保存
-      ↓
-  写入记忆文件 + 索引
-      ↓
- 下次对话加载 MEMORY.md
-      ↓
-  智能选择相关记忆（Sonnet）
-      ↓
-   注入到对话上下文
-      ↓
-  记忆变旧？验证后再使用
-      ↓
-  过时？更新或删除
-      ↓
- （24h + 5个会话后）
-      ↓
-  AutoDream 后台整合记忆
-```
-
-### AutoDream —— "做梦"整理记忆
-
-Claude Code 有一个隐藏的 **AutoDream** 功能，类比人类睡眠时大脑整理记忆的过程。当满足以下条件时，Claude 会在后台静默启动一个"做梦"子智能体：
-
-- 距上次整合 **>= 24 小时**
-- 期间积累了 **>= 5 个会话**
-
-做梦过程分四阶段：定向 → 收集 → 整合 → 修剪。底部状态栏会显示 **"dreaming"**，你可以按 `Shift+Down` 查看进度，按 `x` 终止。
-
-详细技术分析见 [AutoDream 记忆整合](./03-autodream.md)。
-
-### 新鲜度管理
-
-- **今天/昨天的记忆**：直接使用
-- **超过 1 天的记忆**：附带陈旧警告，提醒 Claude 验证后再引用
-- **引用文件路径/函数名的记忆**：使用前先 grep 确认还存在
-
----
-
-## 七、快速参考
-
-| 操作 | 方法 |
+| 变量 | 含义 |
 |------|------|
-| 让 Claude 记住 | "记住：这个项目用 bun 不用 npm" |
-| 让 Claude 忘记 | "忘记关于 XXX 的记忆" |
-| 编辑记忆 | `/memory` 命令 |
-| 审查和整理 | `/remember` 命令 |
-| 忽略记忆 | "忽略记忆" / "不要用记忆" |
-| 禁用自动记忆 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` |
-| 禁用 AutoDream | `settings.json` 中 `"autoDreamEnabled": false` |
-| 手动整合记忆 | `/dream` 命令 |
-| 查看记忆目录 | `~/.claude/projects/{hash}/memory/` |
+| `CLAUDE_CODE_REMOTE_MEMORY_DIR` | 远程/容器下记忆根目录 |
+| `CLAUDE_COWORK_MEMORY_EXTRA_GUIDELINES` | 追加到记忆提示的额外条文 |
+
+### 7.4 单文件体积
+
+- **自动/团队记忆入口 `MEMORY.md`**：见 **§2.2** 与 **`truncateEntrypointContent`**（行数 + 字节上限）。  
+- **其它说明类文件**：常量 **`MAX_MEMORY_CHARACTER_COUNT`（如 40000）** 用于状态 / doctor **告警阈值**（`claudemd.ts`），**不会**自动从 `claudeMd` 注入里删掉；需自行拆文件或写 `claudeMdExcludes`。
+
+---
+
+## 八、管理与编辑
+
+- **遗忘**：自然语言说明要删哪类记忆，或删除对应 `.md` 并更新 `MEMORY.md` 索引行。  
+- **编辑**：`/memory` 或直改磁盘文件。  
+- **关闭 AutoDream**：`settings.json` → `autoDreamEnabled: false`（见 [04-autodream.md](./04-autodream.md)）。  
+- 若仓库只有 **`AGENTS.md`**，官方建议在 `CLAUDE.md` 里 `@` 导入 —— 见官方 Memory 文档。
+
+---
+
+## 九、生命周期简图
+
+```text
+对话出现可持久化信息
+  → 主代理写 memory/ 和/或 回合结束 extractMemories
+  → 更新主题 .md + MEMORY.md
+  → 下次启动：说明文件 + MEMORY.md 索引等进入**首条 meta user**（`# claudeMd`，见 [index · 统一梳理](./index.md#统一梳理读入写回与易混对照)）
+  → 用户发消息：若 tengu_moth_copse 开启，可异步预取并挂载少量主题全文
+  → 长会话：Session Memory / compact 维护当前线程可读性
+  → 间隔满足：AutoDream 合并、去重、压索引（门控通过时）
+```
+
+---
+
+## 十、快速参考
+
+| 目标 | 做法 |
+|------|------|
+| 写团队规则 | 项目 `CLAUDE.md` / `.claude/rules/` |
+| 跨会话记偏好 | 自动提取 + 或显式「记住」 |
+| 编辑记忆 | `/memory` 或 `~/.claude/projects/.../memory/` |
+| 审阅提案 | 上游 `/remember`；本仓库常需 `USER_TYPE=ant` |
+| 本次不用磁盘记忆 | 「忽略记忆」类指令 |
+| 关掉自动记忆 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` 或 `autoMemoryEnabled: false` |
+| 关掉后台整合 | `autoDreamEnabled: false` |
+| 概念 + 读入写回 + 易混（权威） | [index.md · 统一梳理](./index.md#统一梳理读入写回与易混对照) |
+| 实现与门控 | [03-implementation.md](./03-implementation.md) · [04-autodream.md](./04-autodream.md) |
+| 读社区文章时核对 | [06-external-reading.md](./06-external-reading.md) |
+
+---
+
+### 本系列导航
+
+[index 概览](./index.md) · [00 学习路径](./00-reading-guide.md) · **01 使用指南（本文）** · [02 场景与流程](./02-scenarios-and-flows.md) · [03 实现原理](./03-implementation.md) · [04 AutoDream](./04-autodream.md) · [05 竞品对比](./05-competitive-comparison.md) · [06 外部资料](./06-external-reading.md)
+
+官方：[Anthropic Memory](https://docs.anthropic.com/en/docs/claude-code/memory) · [中文版](https://docs.anthropic.com/zh-CN/docs/claude-code/memory)

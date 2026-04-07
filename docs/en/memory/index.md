@@ -20,7 +20,7 @@ A comprehensive user-facing manual covering:
 
 ---
 
-### [02-implementation.md](./02-implementation.md) — Implementation Details
+### [03-implementation.md](./03-implementation.md) — Implementation Details
 
 A deep technical analysis for developers, covering:
 
@@ -37,7 +37,7 @@ A deep technical analysis for developers, covering:
 
 ---
 
-### [03-autodream.md](./03-autodream.md) — AutoDream Memory Consolidation
+### [04-autodream.md](./04-autodream.md) — AutoDream Memory Consolidation
 
 Claude's "dreaming" mechanism -- a deep dive into background silent memory consolidation, covering:
 
@@ -85,7 +85,7 @@ All illustrations use a dark background (#1a1a2e) + Anthropic brand copper-orang
 
 ### For Developers
 
-1. Read the [Implementation Details](./02-implementation.md)
+1. Read the [Implementation Details](./03-implementation.md)
 2. Explore the source code:
    - `src/memdir/paths.ts` -- Path resolution
    - `src/memdir/memdir.ts` -- Prompt construction

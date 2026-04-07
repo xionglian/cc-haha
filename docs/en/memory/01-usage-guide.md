@@ -252,7 +252,7 @@ Claude Code has a hidden **AutoDream** feature, analogous to how the human brain
 
 The dreaming process has four phases: Orient -> Gather -> Consolidate -> Prune. The bottom status bar shows **"dreaming"**, and you can press `Shift+Down` to view progress or `x` to terminate.
 
-For a detailed technical analysis, see [AutoDream Memory Consolidation](./03-autodream.md).
+For a detailed technical analysis, see [AutoDream Memory Consolidation](./04-autodream.md).
 
 ### Freshness Management
 

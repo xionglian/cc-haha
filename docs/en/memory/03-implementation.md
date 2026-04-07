@@ -26,7 +26,7 @@ Auxiliary modules:
 
 | Module | Source Location | Responsibility |
 |--------|----------------|----------------|
-| **AutoDream** | `src/services/autoDream/` | Background memory consolidation ("dreaming"); see [03-autodream.md](./03-autodream.md) |
+| **AutoDream** | `src/services/autoDream/` | Background memory consolidation ("dreaming"); see [04-autodream.md](./04-autodream.md) |
 | **Type Definitions** | `src/memdir/memoryTypes.ts` | Taxonomy and prompt templates for the four memory types |
 | **Freshness** | `src/memdir/memoryAge.ts` | Calculates memory age, generates stale warnings |
 | **File Detection** | `src/utils/memoryFileDetection.ts` | Determines whether a path belongs to the memory system |
@@ -475,6 +475,6 @@ Max 5 relevant memories returned
 │    -> Merge duplicates / fix stale / compress index  │
 │    -> Notify user: "Improved N memories"             │
 │                                                      │
-│  See 03-autodream.md for details                     │
+│  See 04-autodream.md for details                     │
 └─────────────────────────────────────────────────────┘
 ```
