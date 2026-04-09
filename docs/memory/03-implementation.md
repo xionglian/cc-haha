@@ -363,7 +363,7 @@
 ### 13.4 Fork 与工具
 
 - **`createMemoryFileCanUseTool(memoryPath)`**：**仅允许** 对 **该 `summary.md` 路径** 的 **Edit**；其它全 deny。  
-- **`querySource: 'session_memory'`**；手动 **`/summary`** → **`session_memory_manual`**。
+- **`querySource: 'session_memory'`**；内部手动提取函数（`manuallyExtractSessionMemory`）的 fork label 为 **`session_memory_manual`**。当前仓库 **`src/commands/summary/index.js`** 为禁用 stub，不应把 `/summary` 视作可用命令入口。
 
 ### 13.5 文件与模板
 

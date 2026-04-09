@@ -1,0 +1,57 @@
+cursor-api-proxy listening on http://127.0.0.1:8765
+- agent bin: agent
+- ACP: no
+- workspace: /home/xionglian/work/longshine/share/cc-haha
+- mode: ask
+- default model: default
+- force: false
+- approve mcps: false
+- required api key: no
+- sessions log: /home/xionglian/.cursor-api-proxy/sessions.log
+- chat-only workspace: yes (isolated temp dir)
+- verbose traffic: no
+- max mode: no
+- Windows cmdline budget: 30000 (prompt tail truncation when over limit; Windows only)
+- account pool: enabled with 1 configuration directories
+[2026-04-06T07:59:44.639Z] Incoming: GET /v1/models (from 127.0.0.1)
+[2026-04-06T07:59:47.589Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T07:59:47.591Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:00:03.400Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:00:03.401Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:21:57.483Z] Incoming: GET /v1/models (from 127.0.0.1)
+[2026-04-06T08:24:21.263Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:24:21.264Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:25:19.805Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:25:19.805Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:26:16.544Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:26:16.546Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:27:04.575Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:27:04.576Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:28:04.021Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:28:04.023Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:29:16.800Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:29:16.802Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:29:51.642Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:29:51.643Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:29:51.680Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:29:51.683Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:30:30.047Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:30:30.049Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:38:23.441Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:38:23.443Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:41:06.182Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:41:06.185Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:45:05.124Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:45:05.127Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:47:21.145Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:47:21.146Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:47:21.183Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:47:21.185Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:48:44.528Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:48:44.530Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:49:59.076Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:49:59.078Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:50:36.590Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:50:36.592Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-06T08:52:18.699Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-06T08:52:18.702Z] [1;96m→ account[0m [1maccount-1814[0m

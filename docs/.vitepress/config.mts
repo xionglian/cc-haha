@@ -40,6 +40,20 @@ const zhSidebar = [
     ],
   },
   {
+    text: '上下文系统',
+    collapsed: false,
+    items: [
+      { text: '概览', link: '/context/' },
+      { text: '学习路径（先读）', link: '/context/00-reading-guide' },
+      { text: '使用指南', link: '/context/01-usage-guide' },
+      { text: '场景与流程', link: '/context/02-scenarios-and-flows' },
+      { text: '实现原理', link: '/context/03-implementation' },
+      { text: 'AutoDream 上下文整合', link: '/context/04-autodream' },
+      { text: '竞品对比', link: '/context/05-competitive-comparison' },
+      { text: '外部资料与对照', link: '/context/06-external-reading' },
+    ],
+  },
+  {
     text: '多 Agent 系统',
     collapsed: false,
     items: [
@@ -79,6 +93,10 @@ const zhSidebar = [
     items: [
       { text: '源码修复记录', link: '/reference/fixes' },
       { text: '项目结构', link: '/reference/project-structure' },
+      { text: '系统提示词快照', link: '/reference/system-prompt-dump' },
+      { text: '系统提示词（中文译本）', link: '/reference/system-prompt-dump.zh' },
+      { text: '系统提示词结构', link: '/reference/system-prompt-structure' },
+      { text: 'API 请求快照样例', link: '/reference/api-request-snapshot-sample' },
     ],
   },
 ]

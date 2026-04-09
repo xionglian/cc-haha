@@ -1,0 +1,127 @@
+cursor-api-proxy listening on http://127.0.0.1:8765
+- agent bin: agent
+- ACP: no
+- workspace: /home/xionglian
+- mode: ask
+- default model: default
+- force: false
+- approve mcps: false
+- required api key: no
+- sessions log: /home/xionglian/.cursor-api-proxy/sessions.log
+- chat-only workspace: no
+- verbose traffic: no
+- max mode: no
+- Windows cmdline budget: 30000 (prompt tail truncation when over limit; Windows only)
+- account pool: enabled with 2 configuration directories
+[2026-04-07T10:59:51.462Z] Incoming: GET /v1/models (from 127.0.0.1)
+[2026-04-07T10:59:54.095Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-07T10:59:54.098Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-07T11:00:08.075Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-07T11:00:08.075Z] [1;96m→ account[0m [1maccount-7902[0m
+[2026-04-07T11:00:35.389Z] Incoming: GET /v1/models (from 127.0.0.1)
+[2026-04-07T11:00:35.403Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-07T11:00:35.403Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-07T11:00:44.678Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-07T11:00:44.678Z] [1;96m→ account[0m [1maccount-7902[0m
+[2026-04-08T02:44:30.707Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T02:44:30.710Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-08T02:45:45.899Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T02:45:45.900Z] [1;96m→ account[0m [1maccount-7902[0m
+[2026-04-08T02:53:57.106Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T02:53:57.107Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-08T02:53:57.150Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T02:53:57.152Z] [1;96m→ account[0m [1maccount-7902[0m
+[2026-04-08T02:56:06.875Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T02:56:06.876Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-08T02:56:06.922Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T02:56:06.925Z] [1;96m→ account[0m [1maccount-7902[0m
+[2026-04-08T03:00:35.777Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T03:00:35.777Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-08T03:00:35.820Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T03:00:35.823Z] [1;96m→ account[0m [1maccount-7902[0m
+[2026-04-08T03:06:52.732Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T03:06:52.734Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-08T03:07:35.379Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T03:07:35.383Z] [1;96m→ account[0m [1maccount-7902[0m
+[2026-04-08T03:28:00.659Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T03:28:00.661Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-08T03:39:13.764Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T03:39:13.767Z] [1;96m→ account[0m [1maccount-7902[0m
+[2026-04-08T03:43:19.231Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.233Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.236Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.236Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.240Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.241Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.245Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.245Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.250Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.250Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.257Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.262Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.265Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.268Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.272Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.275Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.279Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.286Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.295Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:43:19.300Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:44:07.138Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T03:44:07.141Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-08T03:50:08.383Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T03:50:08.387Z] [1;96m→ account[0m [1maccount-7902[0m
+[2026-04-08T03:51:19.387Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.393Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.398Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.398Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.405Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.405Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.413Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.413Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.418Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.422Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.428Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.434Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.441Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.444Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.448Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.453Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.457Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.474Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.481Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:51:19.486Z] Incoming: POST /v1/responses/input_tokens (from 127.0.0.1)
+[2026-04-08T03:54:46.711Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T03:54:46.714Z] [1;96m→ account[0m [1maccount-1814[0m
+[2026-04-08T03:54:46.718Z] Agent stream error: Error: spawn E2BIG
+    at ChildProcess.spawn (node:internal/child_process:421:11)
+    at spawn (node:child_process:796:9)
+    at spawnChild (file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/process.js:46:19)
+    at file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/process.js:63:23
+    at new Promise (<anonymous>)
+    at runStreaming (file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/process.js:62:12)
+    at runAgentStream (file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/agent-runner.js:120:12)
+    at handleChatCompletions (file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/handlers/chat-completions.js:198:9)
+    at Server.<anonymous> (file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/request-listener.js:47:23)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -7,
+  code: 'E2BIG',
+  syscall: 'spawn'
+}
+[2026-04-08T03:57:02.147Z] Incoming: POST /v1/chat/completions (from 127.0.0.1)
+[2026-04-08T03:57:02.150Z] [1;96m→ account[0m [1maccount-7902[0m
+[2026-04-08T03:57:02.152Z] Agent stream error: Error: spawn E2BIG
+    at ChildProcess.spawn (node:internal/child_process:421:11)
+    at spawn (node:child_process:796:9)
+    at spawnChild (file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/process.js:46:19)
+    at file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/process.js:63:23
+    at new Promise (<anonymous>)
+    at runStreaming (file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/process.js:62:12)
+    at runAgentStream (file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/agent-runner.js:120:12)
+    at handleChatCompletions (file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/handlers/chat-completions.js:198:9)
+    at Server.<anonymous> (file:///home/xionglian/work/longshine/share/cc-haha/node_modules/cursor-api-proxy/dist/lib/request-listener.js:47:23)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -7,
+  code: 'E2BIG',
+  syscall: 'spawn'
+}

@@ -31,7 +31,7 @@ import { hasCursorUpViewportYankBug } from '../ink/terminal.js';
 import { createFileStateCacheWithSizeLimit, mergeFileStateCaches, READ_FILE_STATE_CACHE_SIZE } from '../utils/fileStateCache.js';
 import { updateLastInteractionTime, getLastInteractionTime, getOriginalCwd, getProjectRoot, getSessionId, switchSession, setCostStateForRestore, getTurnHookDurationMs, getTurnHookCount, resetTurnHookDuration, getTurnToolDurationMs, getTurnToolCount, resetTurnToolDuration, getTurnClassifierDurationMs, getTurnClassifierCount, resetTurnClassifierDuration } from '../bootstrap/state.js';
 import { asSessionId, asAgentId } from '../types/ids.js';
-import { logForDebugging } from '../utils/debug.js';
+import { flushDebugLogs, logForDebugging } from '../utils/debug.js';
 import { QueryGuard } from '../utils/QueryGuard.js';
 import { isEnvTruthy } from '../utils/envUtils.js';
 import { formatTokens, truncateToWidth } from '../utils/format.js';
@@ -2529,9 +2529,12 @@ export function REPL({
     // Clear task notifications so the queue processor doesn't immediately
     // start a new foreground query; forward them to the background session.
     const removedNotifications = removeByFilter(cmd => cmd.mode === 'task-notification');
+    // Assemble prompt/context and notification payloads for the background session (non-blocking).
     void (async () => {
       const toolUseContext = getToolUseContext(messagesRef.current, [], new AbortController(), mainLoopModel);
+      // Default system prompt (tools/MCP-aware) plus user and system snapshots in parallel.
       const [defaultSystemPrompt, userContext, systemContext] = await Promise.all([getSystemPrompt(toolUseContext.options.tools, mainLoopModel, Array.from(toolPermissionContext.additionalWorkingDirectories.keys()), toolUseContext.options.mcpClients), getUserContext(), getSystemContext()]);
+      // Combine default prompt with agent definition and any custom/append REPL overrides.
       const systemPrompt = buildEffectiveSystemPrompt({
         mainThreadAgentDefinition,
         toolUseContext,
@@ -2539,7 +2542,9 @@ export function REPL({
         defaultSystemPrompt,
         appendSystemPrompt
       });
+      // Expose the final prompt on context for downstream tool/query plumbing.
       toolUseContext.renderedSystemPrompt = systemPrompt;
+      // Rehydrate removed task-notification queue entries as attachment messages for the handoff.
       const notificationAttachments = await getQueuedCommandAttachments(removedNotifications).catch(() => []);
       const notificationMessages = notificationAttachments.map(createAttachmentMessage);
 
@@ -2789,6 +2794,54 @@ export function REPL({
     resetTurnHookDuration();
     resetTurnToolDuration();
     resetTurnClassifierDuration();
+    if (isEnvTruthy(process.env.CLAUDE_CODE_DEBUG_QUERY_SNAPSHOT)) {
+      const querySource = getQuerySourceForREPL();
+      const spJoined = systemPrompt.join('\n');
+      const contextValueMax = Number(
+        process.env.CLAUDE_CODE_DEBUG_QUERY_SNAPSHOT_MAX_VALUE || '30000',
+      );
+      const recordForDebugSnapshot = (r: Record<string, string>) => {
+        const o: Record<string, string> = {};
+        for (const [k, v] of Object.entries(r)) {
+          o[k] =
+            v.length <= contextValueMax
+              ? v
+              : `${v.slice(0, contextValueMax)}…[truncated ${v.length - contextValueMax} chars]`;
+        }
+        return o;
+      };
+      logForDebugging(
+        `[repl-query] querySource=${querySource} systemPromptChars=${spJoined.length} messagesCount=${messagesIncludingNewMessages.length} canUseTool=${typeof canUseTool === 'function' ? 'fn' : typeof canUseTool}`,
+        { level: 'debug' },
+      );
+      logForDebugging(
+        `[repl-query] userContext=${JSON.stringify(recordForDebugSnapshot(userContext))}`,
+        { level: 'debug' },
+      );
+      logForDebugging(
+        `[repl-query] systemContext=${JSON.stringify(recordForDebugSnapshot(systemContext))}`,
+        { level: 'debug' },
+      );
+      logForDebugging(
+        `[repl-query] options mainLoopModel=${toolUseContext.options.mainLoopModel} isNonInteractiveSession=${toolUseContext.options.isNonInteractiveSession}`,
+        { level: 'debug' },
+      );
+      const lastUser = messagesIncludingNewMessages.findLast(
+        (m): m is UserMessage => m.type === 'user',
+      );
+      const lastUserTail = lastUser
+        ? getContentText(lastUser.message.content)?.slice(0, 500) ?? ''
+        : '';
+      logForDebugging(
+        `[repl-query] lastUserTail=${JSON.stringify(lastUserTail)}`,
+        { level: 'debug' },
+      );
+      logForDebugging(
+        `[repl-query] systemPromptHead=${JSON.stringify(spJoined.slice(0, 2000))}`,
+        { level: 'debug' },
+      );
+      await flushDebugLogs();
+    }
     for await (const event of query({
       messages: messagesIncludingNewMessages,
       systemPrompt,

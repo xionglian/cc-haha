@@ -164,7 +164,7 @@ import {
 import { CLAUDE_IN_CHROME_MCP_SERVER_NAME } from 'src/utils/claudeInChrome/common.js'
 import { CHROME_TOOL_SEARCH_INSTRUCTIONS } from 'src/utils/claudeInChrome/prompt.js'
 import { getMaxThinkingTokensForModel } from 'src/utils/context.js'
-import { logForDebugging } from 'src/utils/debug.js'
+import { flushDebugLogs, logForDebugging } from 'src/utils/debug.js'
 import { logForDiagnosticsNoPII } from 'src/utils/diagLogs.js'
 import { type EffortValue, modelSupportsEffort } from 'src/utils/effort.js'
 import {
@@ -706,6 +706,187 @@ export type Options = {
   taskBudget?: { total: number; remaining?: number }
 }
 
+function getApiDebugSnapshotMaxChars(): number {
+  return Number(
+    process.env.CLAUDE_CODE_DEBUG_API_SNAPSHOT_MAX ??
+      process.env.CLAUDE_CODE_DEBUG_QUERY_SNAPSHOT_MAX_VALUE ??
+      '500000',
+  )
+}
+
+function jsonReplacerDebugNoFunctions(_key: string, value: unknown): unknown {
+  if (typeof value === 'function') {
+    return '[Function]'
+  }
+  if (typeof value === 'symbol') {
+    return String(value)
+  }
+  if (typeof value === 'bigint') {
+    return value.toString()
+  }
+  return value
+}
+
+function truncateApiDebugPayload(s: string): string {
+  const max = getApiDebugSnapshotMaxChars()
+  if (s.length <= max) {
+    return s
+  }
+  return `${s.slice(0, max)}…[truncated ${s.length - max} chars]`
+}
+
+/**
+ * Logs the payload passed to `anthropic.beta.messages.create` (streaming includes
+ * `stream: true`). Gated by CLAUDE_CODE_DEBUG_QUERY_SNAPSHOT — same as
+ * logQueryModelWithStreamingDebugSnapshot and REPL.tsx.
+ */
+async function logFinalApiParamsDebugSnapshot(
+  params: Record<string, unknown>,
+  meta: {
+    attempt: number
+    mode: 'streaming' | 'nonstreaming'
+    querySource: string
+    model: string
+  },
+): Promise<void> {
+  if (!isEnvTruthy(process.env.CLAUDE_CODE_DEBUG_QUERY_SNAPSHOT)) {
+    return
+  }
+  try {
+    logForDebugging(
+      `[api-final] mode=${meta.mode} attempt=${meta.attempt} querySource=${meta.querySource} model=${meta.model} betaMessagesCreateBody=${truncateApiDebugPayload(
+        jsonStringify(params, jsonReplacerDebugNoFunctions, 2),
+      )}`,
+      { level: 'debug' },
+    )
+  } catch (err) {
+    logForDebugging(
+      `[api-final] serialize_error=${errorMessage(err)}`,
+      { level: 'warn' },
+    )
+  }
+  await flushDebugLogs()
+}
+
+/**
+ * Verbose snapshot for CLAUDE_CODE_DEBUG_QUERY_SNAPSHOT=1 (same gate as REPL.tsx).
+ * Logs messages, joined system prompt, thinkingConfig, tools (via toolToAPISchema),
+ * signal, options (functions stripped), and resolved tool permission context.
+ * Companion: logFinalApiParamsDebugSnapshot logs the assembled request inside queryModel.
+ */
+async function logQueryModelWithStreamingDebugSnapshot(params: {
+  messages: Message[]
+  systemPrompt: SystemPrompt
+  thinkingConfig: ThinkingConfig
+  tools: Tools
+  signal: AbortSignal
+  options: Options
+}): Promise<void> {
+  const { messages, systemPrompt, thinkingConfig, tools, signal, options } =
+    params
+  const spJoined = [...systemPrompt].join('\n')
+  const {
+    getToolPermissionContext,
+    fetchOverride,
+    addNotification,
+    ...optionsRest
+  } = options
+
+  logForDebugging(
+    `[api-stream] systemPromptChars=${spJoined.length} messagesCount=${messages.length} toolsCount=${tools.length} querySource=${options.querySource} model=${options.model} signalAborted=${signal.aborted}`,
+    { level: 'debug' },
+  )
+
+  logForDebugging(
+    `[api-stream] thinkingConfig=${truncateApiDebugPayload(
+      jsonStringify(thinkingConfig, jsonReplacerDebugNoFunctions, 2),
+    )}`,
+    { level: 'debug' },
+  )
+
+  logForDebugging(
+    `[api-stream] options=${truncateApiDebugPayload(
+      jsonStringify(
+        {
+          ...optionsRest,
+          _functionHooks: {
+            hasGetToolPermissionContext:
+              typeof getToolPermissionContext === 'function',
+            hasFetchOverride: typeof fetchOverride === 'function',
+            hasAddNotification: typeof addNotification === 'function',
+          },
+        },
+        jsonReplacerDebugNoFunctions,
+        2,
+      ),
+    )}`,
+    { level: 'debug' },
+  )
+
+  try {
+    const pc = await getToolPermissionContext()
+    logForDebugging(
+      `[api-stream] toolPermissionContext=${truncateApiDebugPayload(
+        jsonStringify(pc, jsonReplacerDebugNoFunctions, 2),
+      )}`,
+      { level: 'debug' },
+    )
+  } catch (err) {
+    logForDebugging(
+      `[api-stream] toolPermissionContext_error=${errorMessage(err)}`,
+      { level: 'warn' },
+    )
+  }
+
+  logForDebugging(
+    `[api-stream] systemPromptJoined=${truncateApiDebugPayload(
+      jsonStringify(spJoined, jsonReplacerDebugNoFunctions),
+    )}`,
+    { level: 'debug' },
+  )
+
+  try {
+    logForDebugging(
+      `[api-stream] messages=${truncateApiDebugPayload(
+        jsonStringify(messages, jsonReplacerDebugNoFunctions, 2),
+      )}`,
+      { level: 'debug' },
+    )
+  } catch (err) {
+    logForDebugging(
+      `[api-stream] messages_serialize_error=${errorMessage(err)} messagesCount=${messages.length}`,
+      { level: 'warn' },
+    )
+  }
+
+  const toolSchemas = await Promise.all(
+    tools.map(async tool => {
+      try {
+        return await toolToAPISchema(tool, {
+          getToolPermissionContext: options.getToolPermissionContext,
+          tools,
+          agents: options.agents,
+          allowedAgentTypes: options.allowedAgentTypes,
+          model: options.model,
+        })
+      } catch (err) {
+        return {
+          name: tool.name,
+          schemaError: errorMessage(err),
+        }
+      }
+    }),
+  )
+  logForDebugging(
+    `[api-stream] toolsApiSchemas=${truncateApiDebugPayload(
+      jsonStringify(toolSchemas, jsonReplacerDebugNoFunctions, 2),
+    )}`,
+    { level: 'debug' },
+  )
+
+  await flushDebugLogs()
+}
+
 export async function queryModelWithoutStreaming({
   messages,
   systemPrompt,
@@ -767,6 +948,16 @@ export async function* queryModelWithStreaming({
   StreamEvent | AssistantMessage | SystemAPIErrorMessage,
   void
 > {
+  if (isEnvTruthy(process.env.CLAUDE_CODE_DEBUG_QUERY_SNAPSHOT)) {
+    await logQueryModelWithStreamingDebugSnapshot({
+      messages,
+      systemPrompt,
+      thinkingConfig,
+      tools,
+      signal,
+      options,
+    })
+  }
   return yield* withStreamingVCR(messages, async function* () {
     yield* queryModel(
       messages,
@@ -857,6 +1048,19 @@ export async function* executeNonStreamingRequest(
       const adjustedParams = adjustParamsForNonStreaming(
         retryParams,
         MAX_NON_STREAMING_TOKENS,
+      )
+
+      await logFinalApiParamsDebugSnapshot(
+        {
+          ...adjustedParams,
+          model: normalizeModelStringForAPI(adjustedParams.model),
+        } as Record<string, unknown>,
+        {
+          attempt,
+          mode: 'nonstreaming',
+          querySource: retryOptions.querySource ?? clientOptions.source,
+          model: clientOptions.model,
+        },
       )
 
       try {
@@ -1796,6 +2000,16 @@ async function* queryModel(
 
         const params = paramsFromContext(context)
         captureAPIRequest(params, options.querySource) // Capture for bug reports
+
+        await logFinalApiParamsDebugSnapshot(
+          { ...params, stream: true } as Record<string, unknown>,
+          {
+            attempt,
+            mode: 'streaming',
+            querySource: options.querySource,
+            model: options.model,
+          },
+        )
 
         maxOutputTokens = params.max_tokens
 

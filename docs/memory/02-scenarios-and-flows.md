@@ -206,7 +206,7 @@ Anthropic Messages API 的请求体里：**`system`** 是 **单独字段**（`te
 
 #### 3.7.2 刻意不放进某一「角色」的
 
-- **`Session Memory` 文件 `summary.md`**：**不**在每条请求里整块塞进 **system**。它先被 **Away / SM compaction / `/summary` fork** 等逻辑 **读入**，再可能以 **压缩后的 user/assistant 切片** 或 **独立工具可读文件** 形式影响上下文（细节见 **第六节 §6.4**、`sessionMemory.ts`、`awaySummary.ts`）。**不要**把它等同于上表某一固定格。  
+- **`Session Memory` 文件 `summary.md`**：**不**在每条请求里整块塞进 **system**。它先被 **Away / SM compaction / 手动提取函数（`manuallyExtractSessionMemory`）fork** 等逻辑 **读入**，再可能以 **压缩后的 user/assistant 切片** 或 **独立工具可读文件** 形式影响上下文（细节见 **第六节 §6.4**、`sessionMemory.ts`、`awaySummary.ts`）。**不要**把它等同于上表某一固定格。  
 - **子代理 `loadAgentMemoryPrompt`**：进 **该子代理自己的 `getSystemPrompt` / system**，**不**进主会话 **`getMemoryFiles()`**；主会话 **user** 里的 **`# claudeMd`** **不含** agent 私有 memory 目录全文（除非预取 **@ agent** 分支把片段当 **user** 附件注入）。
 
 #### 3.7.3 一句话记忆
@@ -437,7 +437,7 @@ state.messages = [...messagesForQuery, ...assistantMessages, ...toolResults]
 
 **注册**（```357:375:src/services/SessionMemory/sessionMemory.ts```）：**remote** → return；**未开 autoCompact** → return；否则 **`registerPostSamplingHook(extractSessionMemory)`**。**bare** 下 **`setup`** 不注册。
 
-**写**：**postSampling**；手动 **`/summary` → `manuallyExtractSessionMemory`**（绕阈值）。**读**：**Away**（`awaySummary.ts`，如 **`RECENT_MESSAGE_WINDOW`** 等）。**压缩**：**`trySessionMemoryCompaction`**；**`/compact`** 无自定义说明时 **先尝试** SM（`compact.ts`、`autoCompact.ts`）。目录权限 **0o700**、文件 **0o600**（`sessionMemory.ts` L190、L198、L205）。
+**写**：**postSampling**；另有 **`manuallyExtractSessionMemory`** 可绕阈值手动触发。当前仓库 **`src/commands/summary/index.js`** 是禁用 stub，因此不应把 `/summary` 视为可用命令入口。**读**：**Away**（`awaySummary.ts`，如 **`RECENT_MESSAGE_WINDOW`** 等）。**压缩**：**`trySessionMemoryCompaction`**；**`/compact`** 无自定义说明时 **先尝试** SM（`compact.ts`、`autoCompact.ts`）。目录权限 **0o700**、文件 **0o600**（`sessionMemory.ts` L190、L198、L205）。
 
 ### 6.5 团队、子代理、Cowork
 
@@ -482,7 +482,7 @@ state.messages = [...messagesForQuery, ...assistantMessages, ...toolResults]
 | 项目说明 | 人 | `CLAUDE.md` 等 | **`# claudeMd`** |
 | 私域笔记 | 主会话 / extract / dream | `memory/*`、`MEMORY.md` | **`# claudeMd`** + 可选预取附件 |
 | 团队 | 人 / 主会话 / extract；Pull | `memory/team/*` | **combined prompt** + **`claudeMd`** |
-| 本会话摘要 | postSampling / `/summary` | `session-memory/summary.md` | Away / SM compaction；**不进** **`getMemoryFiles`** |
+| 本会话摘要 | postSampling / `manuallyExtractSessionMemory`（当前无 `/summary` 命令入口） | `session-memory/summary.md` | Away / SM compaction；**不进** **`getMemoryFiles`** |
 
 ### 7.3 运行边界（一句话）
 

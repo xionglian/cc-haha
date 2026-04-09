@@ -19,7 +19,7 @@ import { logError } from './utils/log.js'
 
 const MAX_STATUS_CHARS = 2000
 
-// System prompt injection for cache breaking (ant-only, ephemeral debugging state)
+// 系统提示词注入：用于打破缓存（仅 ant 特性使用，调试态且短生命周期）
 let systemPromptInjection: string | null = null
 
 export function getSystemPromptInjection(): string | null {
@@ -28,14 +28,14 @@ export function getSystemPromptInjection(): string | null {
 
 export function setSystemPromptInjection(value: string | null): void {
   systemPromptInjection = value
-  // Clear context caches immediately when injection changes
+  // 注入值变化后立刻清空缓存，避免旧上下文继续污染后续会话
   getUserContext.cache.clear?.()
   getSystemContext.cache.clear?.()
 }
 
 export const getGitStatus = memoize(async (): Promise<string | null> => {
   if (process.env.NODE_ENV === 'test') {
-    // Avoid cycles in tests
+    // 测试环境不读取 git 信息，避免测试依赖环与不稳定 IO
     return null
   }
 
@@ -81,7 +81,7 @@ export const getGitStatus = memoize(async (): Promise<string | null> => {
       status_length: status.length,
     })
 
-    // Check if status exceeds character limit
+    // 限制 status 长度，防止上下文过大影响提示词与性能
     const truncatedStatus =
       status.length > MAX_STATUS_CHARS
         ? status.substring(0, MAX_STATUS_CHARS) +
@@ -94,6 +94,7 @@ export const getGitStatus = memoize(async (): Promise<string | null> => {
     })
 
     return [
+      // 这段文本会被拼接到上下文中，提供“会话开始时”的仓库快照
       `This is the git status at the start of the conversation. Note that this status is a snapshot in time, and will not update during the conversation.`,
       `Current branch: ${branch}`,
       `Main branch (you will usually use this for PRs): ${mainBranch}`,
@@ -111,7 +112,7 @@ export const getGitStatus = memoize(async (): Promise<string | null> => {
 })
 
 /**
- * This context is prepended to each conversation, and cached for the duration of the conversation.
+ * 系统级上下文：会在每次对话前注入，并在当前会话内缓存复用。
  */
 export const getSystemContext = memoize(
   async (): Promise<{
@@ -120,14 +121,15 @@ export const getSystemContext = memoize(
     const startTime = Date.now()
     logForDiagnosticsNoPII('info', 'system_context_started')
 
-    // Skip git status in CCR (unnecessary overhead on resume) or when git instructions are disabled
+    // 在 CCR 恢复场景跳过 git（恢复时无需重复开销），
+    // 或者当 git 指令被关闭时也跳过，减少不必要的命令执行
     const gitStatus =
       isEnvTruthy(process.env.CLAUDE_CODE_REMOTE) ||
       !shouldIncludeGitInstructions()
         ? null
         : await getGitStatus()
 
-    // Include system prompt injection if set (for cache breaking, ant-only)
+    // 若启用 BREAK_CACHE_COMMAND，则附加 cacheBreaker 字段用于主动破缓存
     const injection = feature('BREAK_CACHE_COMMAND')
       ? getSystemPromptInjection()
       : null
@@ -139,6 +141,7 @@ export const getSystemContext = memoize(
     })
 
     return {
+      // 仅在有值时注入字段，避免向上下文写入空键
       ...(gitStatus && { gitStatus }),
       ...(feature('BREAK_CACHE_COMMAND') && injection
         ? {
@@ -150,7 +153,7 @@ export const getSystemContext = memoize(
 )
 
 /**
- * This context is prepended to each conversation, and cached for the duration of the conversation.
+ * 用户级上下文：会在每次对话前注入，并在当前会话内缓存复用。
  */
 export const getUserContext = memoize(
   async (): Promise<{
@@ -159,20 +162,20 @@ export const getUserContext = memoize(
     const startTime = Date.now()
     logForDiagnosticsNoPII('info', 'user_context_started')
 
-    // CLAUDE_CODE_DISABLE_CLAUDE_MDS: hard off, always.
-    // --bare: skip auto-discovery (cwd walk), BUT honor explicit --add-dir.
-    // --bare means "skip what I didn't ask for", not "ignore what I asked for".
+    // CLAUDE_CODE_DISABLE_CLAUDE_MDS：强制关闭 CLAUDE.md 注入。
+    // --bare：跳过自动发现（cwd 目录向上遍历），但保留显式 --add-dir 指定目录。
+    // --bare 的语义是“只做我明确要求的”，不是“忽略我明确要求的”。
     const shouldDisableClaudeMd =
       isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS) ||
       (isBareMode() && getAdditionalDirectoriesForClaudeMd().length === 0)
-    // Await the async I/O (readFile/readdir directory walk) so the event
-    // loop yields naturally at the first fs.readFile.
+    // 显式等待异步 I/O（readFile/readdir + 目录遍历），
+    // 让事件循环在首个 fs.readFile 处自然让出执行权。
     const claudeMd = shouldDisableClaudeMd
       ? null
       : getClaudeMds(filterInjectedMemoryFiles(await getMemoryFiles()))
-    // Cache for the auto-mode classifier (yoloClassifier.ts reads this
-    // instead of importing claudemd.ts directly, which would create a
-    // cycle through permissions/filesystem → permissions → yoloClassifier).
+    // 将结果缓存给自动模式分类器使用（yoloClassifier.ts 读取该缓存），
+    // 避免直接 import claudemd.ts 造成循环依赖：
+    // permissions/filesystem -> permissions -> yoloClassifier。
     setCachedClaudeMdContent(claudeMd || null)
 
     logForDiagnosticsNoPII('info', 'user_context_completed', {
@@ -183,6 +186,7 @@ export const getUserContext = memoize(
 
     return {
       ...(claudeMd && { claudeMd }),
+      // 始终提供当前日期，方便模型进行与时间相关的判断与输出
       currentDate: `Today's date is ${getLocalISODate()}.`,
     }
   },

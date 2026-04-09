@@ -110,7 +110,7 @@ TUI 中 **`/memory`** 可打开选择器，跳转到用户/项目说明、自动
 - 触发逻辑要求 **上下文 token 增长**达到配置阈值，并与 **工具调用次数**或「上一轮无 tool call」等条件组合（**token 阈值几乎始终必须满足**，避免过于频繁提取）。  
 - Fork 子代理**只能 Edit 这一份 `summary.md`**，不能使用其它工具写别处。  
 - **自定义**：默认模板与更新说明可从 **`~/.claude/session-memory/config/template.md`**、**`~/.claude/session-memory/config/prompt.md`** 覆盖（`loadSessionMemoryTemplate` / `loadSessionMemoryPrompt`）。  
-- **`/summary`** 命令会调用 **`manuallyExtractSessionMemory`**，**绕过**上述阈值立即更新摘要。  
+- 当前仓库里 **`src/commands/summary/index.js`** 为禁用 stub（`isEnabled: () => false`），因此**不能**把 `/summary` 当作可用入口；但 **`manuallyExtractSessionMemory`** 内部函数仍存在，语义上仍是“绕过阈值手动触发一次摘要提取”。  
 - **`/compact`** 在无自定义说明时，可优先尝试 **Session Memory compaction**。  
 - **Away Summary**（离开一会儿的 recap）会读取 **`getSessionMemoryContent()`**，并只取最近约 **30** 条消息作上下文（见 `awaySummary.ts`）。
 

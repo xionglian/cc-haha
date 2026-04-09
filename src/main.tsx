@@ -1,11 +1,9 @@
-// These side-effects must run before all other imports:
-// 1. profileCheckpoint marks entry before heavy module evaluation begins
-// 2. startMdmRawRead fires MDM subprocesses (plutil/reg query) so they run in
-//    parallel with the remaining ~135ms of imports below
-// 3. startKeychainPrefetch fires both macOS keychain reads (OAuth + legacy API
-//    key) in parallel — isRemoteManagedSettingsEligible() otherwise reads them
-//    sequentially via sync spawn inside applySafeConfigEnvironmentVariables()
-//    (~65ms on every macOS startup)
+// 以下副作用必须在其余 import 之前执行：
+// 1. profileCheckpoint：在重量级模块求值开始前打点
+// 2. startMdmRawRead：启动 MDM 子进程（plutil/reg query），与下方约 135ms 的 import 并行
+// 3. startKeychainPrefetch：并行触发 macOS 钥匙串读取（OAuth + 旧版 API key）；
+//    否则 isRemoteManagedSettingsEligible() 会在 applySafeConfigEnvironmentVariables()
+//    内通过同步 spawn 串行读取（每次 macOS 启动约多 65ms）
 import { profileCheckpoint, profileReport } from './utils/startupProfiler.js';
 
 // eslint-disable-next-line custom-rules/no-top-level-side-effects
@@ -65,19 +63,25 @@ import { computeInitialTeamContext } from './utils/swarm/reconnection.js';
 import { initializeWarningHandler } from './utils/warningHandler.js';
 import { isWorktreeModeEnabled } from './utils/worktreeModeEnabled.js';
 
-// Lazy require to avoid circular dependency: teammate.ts -> AppState.tsx -> ... -> main.tsx
+// 延迟 require 以避免循环依赖：teammate.ts -> AppState.tsx -> ... -> main.tsx
 /* eslint-disable @typescript-eslint/no-require-imports */
+/** 延迟加载 teammate 工具，避免与 AppState 等模块形成循环依赖 */
 const getTeammateUtils = () => require('./utils/teammate.js') as typeof import('./utils/teammate.js');
+/** 延迟加载队友系统提示追加文案模块 */
 const getTeammatePromptAddendum = () => require('./utils/swarm/teammatePromptAddendum.js') as typeof import('./utils/swarm/teammatePromptAddendum.js');
+/** 延迟加载队友模式快照模块（CLI 覆盖等） */
 const getTeammateModeSnapshot = () => require('./utils/swarm/backends/teammateModeSnapshot.js') as typeof import('./utils/swarm/backends/teammateModeSnapshot.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
-// Dead code elimination: conditional import for COORDINATOR_MODE
+// 死代码消除：COORDINATOR_MODE 条件 import
 /* eslint-disable @typescript-eslint/no-require-imports */
+/** 协调器模式模块（特性开关开启时加载，否则为 null） */
 const coordinatorModeModule = feature('COORDINATOR_MODE') ? require('./coordinator/coordinatorMode.js') as typeof import('./coordinator/coordinatorMode.js') : null;
 /* eslint-enable @typescript-eslint/no-require-imports */
-// Dead code elimination: conditional import for KAIROS (assistant mode)
+// 死代码消除：KAIROS（助手模式）条件 import
 /* eslint-disable @typescript-eslint/no-require-imports */
+/** 助手（Kairos）主模块（特性开关开启时加载） */
 const assistantModule = feature('KAIROS') ? require('./assistant/index.js') as typeof import('./assistant/index.js') : null;
+/** 助手功能 GrowthBook 等门控 */
 const kairosGate = feature('KAIROS') ? require('./assistant/gate.js') as typeof import('./assistant/gate.js') : null;
 import { relative, resolve } from 'path';
 import { isAnalyticsDisabled } from 'src/services/analytics/config.js';
@@ -136,7 +140,7 @@ import { logPluginLoadErrors, logPluginsEnabledForSession } from './utils/teleme
 import { logSkillsLoaded } from './utils/telemetry/skillLoadedEvent.js';
 import { generateTempFilePath } from './utils/tempfile.js';
 import { validateUuid } from './utils/uuid.js';
-// Plugin startup checks are now handled non-blockingly in REPL.tsx
+// 插件启动检查现已在 REPL.tsx 中非阻塞处理
 
 import { registerMcpAddCommand } from 'src/commands/mcp/addCommand.js';
 import { registerMcpXaaIdpCommand } from 'src/commands/mcp/xaaIdpCommand.js';
@@ -168,9 +172,10 @@ import { plural } from 'src/utils/stringUtils.js';
 import { type ChannelEntry, getInitialMainLoopModel, getIsNonInteractiveSession, getSdkBetas, getSessionId, getUserMsgOptIn, setAllowedChannels, setAllowedSettingSources, setChromeFlagOverride, setClientType, setCwdState, setDirectConnectServerUrl, setFlagSettingsPath, setInitialMainLoopModel, setInlinePlugins, setIsInteractive, setKairosActive, setOriginalCwd, setProjectRoot, setQuestionPreviewFormat, setSdkBetas, setSessionBypassPermissionsMode, setSessionPersistenceDisabled, setSessionSource, setUserMsgOptIn, switchSession } from './bootstrap/state.js';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
+/** 自动模式 CLI 状态（TRANSCRIPT_CLASSIFIER 开启时加载，否则为 null） */
 const autoModeStateModule = feature('TRANSCRIPT_CLASSIFIER') ? require('./utils/permissions/autoModeState.js') as typeof import('./utils/permissions/autoModeState.js') : null;
 
-// TeleportRepoMismatchDialog, TeleportResumeWrapper dynamically imported at call sites
+// TeleportRepoMismatchDialog、TeleportResumeWrapper 在调用点动态 import
 import { migrateAutoUpdatesToSettings } from './migrations/migrateAutoUpdatesToSettings.js';
 import { migrateBypassPermissionsAcceptedToSettings } from './migrations/migrateBypassPermissionsAcceptedToSettings.js';
 import { migrateEnableAllProjectMcpServersToSettings } from './migrations/migrateEnableAllProjectMcpServersToSettings.js';
@@ -184,7 +189,7 @@ import { resetAutoModeOptInForDefaultOffer } from './migrations/resetAutoModeOpt
 import { resetProToOpusDefault } from './migrations/resetProToOpusDefault.js';
 import { createRemoteSessionConfig } from './remote/RemoteSessionManager.js';
 /* eslint-enable @typescript-eslint/no-require-imports */
-// teleportWithProgress dynamically imported at call site
+// teleportWithProgress 在调用点动态 import
 import { createDirectConnectSession, DirectConnectError } from './server/createDirectConnectSession.js';
 import { initializeLspServerManager } from './services/lsp/manager.js';
 import { shouldEnablePromptSuggestion } from './services/PromptSuggestion/promptSuggestion.js';
@@ -209,9 +214,8 @@ import { getTmuxInstallInstructions, isTmuxAvailable, parsePRReference } from '.
 profileCheckpoint('main_tsx_imports_loaded');
 
 /**
- * Log managed settings keys to Statsig for analytics.
- * This is called after init() completes to ensure settings are loaded
- * and environment variables are applied before model resolution.
+ * 将托管设置中的键记录到 Statsig 用于分析。
+ * 在 init() 完成后调用，确保在解析模型前已加载设置并应用环境变量。
  */
 function logManagedSettings(): void {
   try {
@@ -224,57 +228,53 @@ function logManagedSettings(): void {
       });
     }
   } catch {
-    // Silently ignore errors - this is just for analytics
+    // 静默忽略错误，此处仅用于分析统计
   }
 }
 
-// Check if running in debug/inspection mode
+/** 检测当前进程是否处于 Node/Bun 调试或检查（inspect）模式 */
 function isBeingDebugged() {
   const isBun = isRunningWithBun();
 
-  // Check for inspect flags in process arguments (including all variants)
+  // 检查进程参数中是否含 inspect 相关标志（含各变体）
   const hasInspectArg = process.execArgv.some(arg => {
     if (isBun) {
-      // Note: Bun has an issue with single-file executables where application arguments
-      // from process.argv leak into process.execArgv (similar to https://github.com/oven-sh/bun/issues/11673)
-      // This breaks use of --debug mode if we omit this branch
-      // We're fine to skip that check, because Bun doesn't support Node.js legacy --debug or --debug-brk flags
+      // 注意：Bun 单文件可执行体存在 bug，应用参数会从 process.argv 泄漏到 process.execArgv
+      // （参见 https://github.com/oven-sh/bun/issues/11673）；省略此分支会破坏 --debug 用法。
+      // Bun 不支持 Node 旧版 --debug / --debug-brk，故无需检查后者。
       return /--inspect(-brk)?/.test(arg);
     } else {
-      // In Node.js, check for both --inspect and legacy --debug flags
+      // Node.js：同时检查 --inspect 与旧版 --debug 标志
       return /--inspect(-brk)?|--debug(-brk)?/.test(arg);
     }
   });
 
-  // Check if NODE_OPTIONS contains inspect flags
+  // 检查 NODE_OPTIONS 是否含 inspect 标志
   const hasInspectEnv = process.env.NODE_OPTIONS && /--inspect(-brk)?|--debug(-brk)?/.test(process.env.NODE_OPTIONS);
 
-  // Check if inspector is available and active (indicates debugging)
+  // 检查 inspector 是否可用且已激活（表示正在调试）
   try {
-    // Dynamic import would be better but is async - use global object instead
+    // 动态 import 更理想但是异步，此处改用全局 require
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const inspector = (global as any).require('inspector');
     const hasInspectorUrl = !!inspector.url();
     return hasInspectorUrl || hasInspectArg || hasInspectEnv;
   } catch {
-    // Ignore error and fall back to argument detection
+    // 忽略错误，回退到仅根据参数/环境变量判断
     return hasInspectArg || hasInspectEnv;
   }
 }
 
-// Exit if we detect node debugging or inspection
+// 若检测到 Node/Bun 调试或检查模式则直接退出
 if ("external" !== 'ant' && isBeingDebugged()) {
-  // Use process.exit directly here since we're in the top-level code before imports
-  // and gracefulShutdown is not yet available
+  // 顶层代码阶段 gracefulShutdown 尚不可用，故直接使用 process.exit
   // eslint-disable-next-line custom-rules/no-top-level-side-effects
   process.exit(1);
 }
 
 /**
- * Per-session skill/plugin telemetry. Called from both the interactive path
- * and the headless -p path (before runHeadless) — both go through
- * main.tsx but branch before the interactive startup path, so it needs two
- * call sites here rather than one here + one in QueryEngine.
+ * 按会话记录 skill/插件遥测。交互路径与无头 -p 路径（runHeadless 之前）都会调用；
+ * 二者都经 main.tsx 但在交互启动路径前分叉，故需在此处保留两个调用点，而非此处一处 + QueryEngine 一处。
  */
 function logSessionTelemetry(): void {
   const model = parseUserSpecifiedModel(getInitialMainLoopModel() ?? getDefaultMainLoopModel());
@@ -288,6 +288,8 @@ function logSessionTelemetry(): void {
     logPluginLoadErrors(errors, managedNames);
   }).catch(err => logError(err));
 }
+
+/** 收集与证书/CA 相关的环境变量与 Node 选项，用于启动遥测上报 */
 function getCertEnvVarTelemetry(): Record<string, boolean> {
   const result: Record<string, boolean> = {};
   if (process.env.NODE_EXTRA_CA_CERTS) {
@@ -304,6 +306,8 @@ function getCertEnvVarTelemetry(): Record<string, boolean> {
   }
   return result;
 }
+
+/** 记录启动遥测（git、worktree、GitHub 认证、沙箱与无障碍等，分析未禁用时） */
 async function logStartupTelemetry(): Promise<void> {
   if (isAnalyticsDisabled()) return;
   const [isGit, worktreeCount, ghAuthStatus] = await Promise.all([getIsGit(), getWorktreeCount(), getGhAuthStatus()]);
@@ -320,9 +324,11 @@ async function logStartupTelemetry(): Promise<void> {
   });
 }
 
-// @[MODEL LAUNCH]: Consider any migrations you may need for model strings. See migrateSonnet1mToSonnet45.ts for an example.
-// Bump this when adding a new sync migration so existing users re-run the set.
+// @[MODEL LAUNCH]：新增模型字符串迁移时参考 migrateSonnet1mToSonnet45.ts 等示例。
+// 增加新的同步迁移时请递增此版本，以便老用户重新跑完整迁移集。
 const CURRENT_MIGRATION_VERSION = 11;
+
+/** 运行配置/数据同步迁移；异步迁移在后台 fire-and-forget */
 function runMigrations(): void {
   if (getGlobalConfig().migrationVersion !== CURRENT_MIGRATION_VERSION) {
     migrateAutoUpdatesToSettings();
@@ -345,30 +351,28 @@ function runMigrations(): void {
       migrationVersion: CURRENT_MIGRATION_VERSION
     });
   }
-  // Async migration - fire and forget since it's non-blocking
+  // 异步迁移：非阻塞，发后即忘
   migrateChangelogFromConfig().catch(() => {
-    // Silently ignore migration errors - will retry on next startup
+    // 静默忽略迁移错误，下次启动会重试
   });
 }
 
 /**
- * Prefetch system context (including git status) only when it's safe to do so.
- * Git commands can execute arbitrary code via hooks and config (e.g., core.fsmonitor,
- * diff.external), so we must only run them after trust is established or in
- * non-interactive mode where trust is implicit.
+ * 仅在安全时预取系统上下文（含 git 状态）。
+ * Git 可通过 hook 与配置（如 core.fsmonitor、diff.external）执行任意代码，
+ * 故须在用户已信任目录后执行，或在非交互模式（信任为隐式）下执行。
  */
 function prefetchSystemContextIfSafe(): void {
   const isNonInteractiveSession = getIsNonInteractiveSession();
 
-  // In non-interactive mode (--print), trust dialog is skipped and
-  // execution is considered trusted (as documented in help text)
+  // 非交互（--print）：跳过信任对话框，按文档视为已信任执行
   if (isNonInteractiveSession) {
     logForDiagnosticsNoPII('info', 'prefetch_system_context_non_interactive');
     void getSystemContext();
     return;
   }
 
-  // In interactive mode, only prefetch if trust has already been established
+  // 交互模式：仅当已建立信任后再预取
   const hasTrust = checkHasTrustDialogAccepted();
   if (hasTrust) {
     logForDiagnosticsNoPII('info', 'prefetch_system_context_has_trust');
@@ -376,31 +380,26 @@ function prefetchSystemContextIfSafe(): void {
   } else {
     logForDiagnosticsNoPII('info', 'prefetch_system_context_skipped_no_trust');
   }
-  // Otherwise, don't prefetch - wait for trust to be established first
+  // 否则不预取，等待先建立信任
 }
 
 /**
- * Start background prefetches and housekeeping that are NOT needed before first render.
- * These are deferred from setup() to reduce event loop contention and child process
- * spawning during the critical startup path.
- * Call this after the REPL has been rendered.
+ * 启动首次渲染非必需的后台预取与 housekeeping。
+ * 从 setup() 延后以降低关键启动路径上的事件循环争用与子进程创建。
+ * 在 REPL 已渲染后调用。
  */
 export function startDeferredPrefetches(): void {
-  // This function runs after first render, so it doesn't block the initial paint.
-  // However, the spawned processes and async work still contend for CPU and event
-  // loop time, which skews startup benchmarks (CPU profiles, time-to-first-render
-  // measurements). Skip all of it when we're only measuring startup performance.
+  // 本函数在首帧之后运行，不阻塞首屏；但子进程与异步任务仍会占用 CPU/事件循环，
+  // 影响启动基准（CPU 画像、首帧耗时）。若仅测量启动性能则全部跳过。
   if (isEnvTruthy(process.env.CLAUDE_CODE_EXIT_AFTER_FIRST_RENDER) ||
-  // --bare: skip ALL prefetches. These are cache-warms for the REPL's
-  // first-turn responsiveness (initUser, getUserContext, tips, countFiles,
-  // modelCapabilities, change detectors). Scripted -p calls don't have a
-  // "user is typing" window to hide this work in — it's pure overhead on
-  // the critical path.
+  // --bare：跳过全部预取。以下为 REPL 首轮响应的缓存预热（initUser、getUserContext、
+  // tips、countFiles、modelCapabilities、变更检测等）。脚本化 -p 没有「用户正在输入」
+  // 窗口来掩盖这些工作，纯属关键路径上的额外开销。
   isBareMode()) {
     return;
   }
 
-  // Process-spawning prefetches (consumed at first API call, user is still typing)
+  // 会拉起子进程的预取（首次 API 调用时消费，用户仍在输入）
   void initUser();
   void getUserContext();
   prefetchSystemContextIfSafe();
@@ -413,50 +412,47 @@ export function startDeferredPrefetches(): void {
   }
   void countFilesRoundedRg(getCwd(), AbortSignal.timeout(3000), []);
 
-  // Analytics and feature flag initialization
+  // 分析与特性开关初始化
   void initializeAnalyticsGates();
   void prefetchOfficialMcpUrls();
   void refreshModelCapabilities();
 
-  // File change detectors deferred from init() to unblock first render
+  // 文件变更检测从 init() 延后，避免阻塞首帧
   void settingsChangeDetector.initialize();
   if (!isBareMode()) {
     void skillChangeDetector.initialize();
   }
 
-  // Event loop stall detector — logs when the main thread is blocked >500ms
+  // 事件循环卡顿检测：主线程阻塞超过约 500ms 时打日志
   if ("external" === 'ant') {
     void import('./utils/eventLoopStallDetector.js').then(m => m.startEventLoopStallDetector());
   }
 }
+
+/** 解析 --settings：支持 JSON 字符串或文件路径，写入标志路径并重置设置缓存 */
 function loadSettingsFromFlag(settingsFile: string): void {
   try {
     const trimmedSettings = settingsFile.trim();
     const looksLikeJson = trimmedSettings.startsWith('{') && trimmedSettings.endsWith('}');
     let settingsPath: string;
     if (looksLikeJson) {
-      // It's a JSON string - validate and create temp file
+      // 为 JSON 字符串：校验后写入临时文件
       const parsedJson = safeParseJSON(trimmedSettings);
       if (!parsedJson) {
         process.stderr.write(chalk.red('Error: Invalid JSON provided to --settings\n'));
         process.exit(1);
       }
 
-      // Create a temporary file and write the JSON to it.
-      // Use a content-hash-based path instead of random UUID to avoid
-      // busting the Anthropic API prompt cache. The settings path ends up
-      // in the Bash tool's sandbox denyWithinAllow list, which is part of
-      // the tool description sent to the API. A random UUID per subprocess
-      // changes the tool description on every query() call, invalidating
-      // the cache prefix and causing a 12x input token cost penalty.
-      // The content hash ensures identical settings produce the same path
-      // across process boundaries (each SDK query() spawns a new process).
+      // 写入临时文件；路径按内容哈希而非随机 UUID，避免破坏 Anthropic API 的 prompt 缓存。
+      // 设置路径会进入 Bash 工具的 sandbox denyWithinAllow 列表（随工具描述发往 API）。
+      // 每子进程随机 UUID 会使每次 query() 工具描述变化，缓存前缀失效，输入 token 成本可升约 12 倍。
+      // 内容哈希保证相同设置在跨进程（SDK 每次 query() 新进程）下路径一致。
       settingsPath = generateTempFilePath('claude-settings', '.json', {
         contentHash: trimmedSettings
       });
       writeFileSync_DEPRECATED(settingsPath, trimmedSettings, 'utf8');
     } else {
-      // It's a file path - resolve and validate by attempting to read
+      // 为文件路径：解析后尝试读取以校验存在性
       const {
         resolvedPath: resolvedSettingsPath
       } = safeResolvePath(getFsImplementation(), settingsFile);
@@ -481,6 +477,8 @@ function loadSettingsFromFlag(settingsFile: string): void {
     process.exit(1);
   }
 }
+
+/** 解析 --setting-sources 并写入允许的来源列表，重置设置缓存 */
 function loadSettingSourcesFromFlag(settingSourcesArg: string): void {
   try {
     const sources = parseSettingSourcesFlag(settingSourcesArg);
@@ -496,32 +494,34 @@ function loadSettingSourcesFromFlag(settingSourcesArg: string): void {
 }
 
 /**
- * Parse and load settings flags early, before init()
- * This ensures settings are filtered from the start of initialization
+ * 在 init() 之前尽早解析并加载与设置相关的 CLI 标志，
+ * 使初始化从一开始即按过滤后的来源加载设置。
  */
 function eagerLoadSettings(): void {
   profileCheckpoint('eagerLoadSettings_start');
-  // Parse --settings flag early to ensure settings are loaded before init()
+  // 尽早解析 --settings，保证 init() 前已加载设置
   const settingsFile = eagerParseCliFlag('--settings');
   if (settingsFile) {
     loadSettingsFromFlag(settingsFile);
   }
 
-  // Parse --setting-sources flag early to control which sources are loaded
+  // 尽早解析 --setting-sources，控制加载哪些设置来源
   const settingSourcesArg = eagerParseCliFlag('--setting-sources');
   if (settingSourcesArg !== undefined) {
     loadSettingSourcesFromFlag(settingSourcesArg);
   }
   profileCheckpoint('eagerLoadSettings_end');
 }
+
+/** 根据是否交互设置 CLAUDE_CODE_ENTRYPOINT（若已由 SDK 等设置则跳过） */
 function initializeEntrypoint(isNonInteractive: boolean): void {
-  // Skip if already set (e.g., by SDK or other entrypoints)
+  // 若已设置（如 SDK 或其它入口）则跳过
   if (process.env.CLAUDE_CODE_ENTRYPOINT) {
     return;
   }
   const cliArgs = process.argv.slice(2);
 
-  // Check for MCP serve command (handle flags before mcp serve, e.g., --debug mcp serve)
+  // 识别 mcp serve（需处理 mcp 前的全局 flag，如 --debug mcp serve）
   const mcpIndex = cliArgs.indexOf('mcp');
   if (mcpIndex !== -1 && cliArgs[mcpIndex + 1] === 'serve') {
     process.env.CLAUDE_CODE_ENTRYPOINT = 'mcp';
@@ -532,14 +532,13 @@ function initializeEntrypoint(isNonInteractive: boolean): void {
     return;
   }
 
-  // Note: 'local-agent' entrypoint is set by the local agent mode launcher
-  // via CLAUDE_CODE_ENTRYPOINT env var (handled by early return above)
+  // 说明：local-agent 入口由本地 agent 启动器通过环境变量设置（上文已 return）
 
-  // Set based on interactive status
+  // 按是否交互设置入口标识
   process.env.CLAUDE_CODE_ENTRYPOINT = isNonInteractive ? 'sdk-cli' : 'cli';
 }
 
-// Set by early argv processing when `claude open <url>` is detected (interactive mode only)
+// 早期 argv 处理：检测到 `claude open <url>` 时写入（仅交互模式）
 type PendingConnect = {
   url: string | undefined;
   authToken: string | undefined;
@@ -551,7 +550,7 @@ const _pendingConnect: PendingConnect | undefined = feature('DIRECT_CONNECT') ? 
   dangerouslySkipPermissions: false
 } : undefined;
 
-// Set by early argv processing when `claude assistant [sessionId]` is detected
+// 早期 argv 处理：检测到 `claude assistant [sessionId]` 时写入
 type PendingAssistantChat = {
   sessionId?: string;
   discover: boolean;
@@ -561,17 +560,16 @@ const _pendingAssistantChat: PendingAssistantChat | undefined = feature('KAIROS'
   discover: false
 } : undefined;
 
-// `claude ssh <host> [dir]` — parsed from argv early (same pattern as
-// DIRECT_CONNECT above) so the main command path can pick it up and hand
-// the REPL an SSH-backed session instead of a local one.
+// `claude ssh <host> [dir]` — 与上文 DIRECT_CONNECT 类似，尽早从 argv 解析，
+// 供主命令路径读取并让 REPL 使用 SSH 会话而非纯本地。
 type PendingSSH = {
   host: string | undefined;
   cwd: string | undefined;
   permissionMode: string | undefined;
   dangerouslySkipPermissions: boolean;
-  /** --local: spawn the child CLI directly, skip ssh/probe/deploy. e2e test mode. */
+  /** --local：直接拉起子 CLI，跳过 ssh/探测/部署；用于 e2e */
   local: boolean;
-  /** Extra CLI args to forward to the remote CLI on initial spawn (--resume, -c). */
+  /** 初次 spawn 远程 CLI 时要透传的额外参数（如 --resume、-c） */
   extraCliArgs: string[];
 };
 const _pendingSSH: PendingSSH | undefined = feature('SSH_REMOTE') ? {
@@ -582,23 +580,24 @@ const _pendingSSH: PendingSSH | undefined = feature('SSH_REMOTE') ? {
   local: false,
   extraCliArgs: []
 } : undefined;
+
+/** CLI 主入口：环境安全、信号、深度链接/直连/助手/SSH 等 argv 预处理，再调用 run() */
 export async function main() {
   profileCheckpoint('main_function_start');
 
-  // SECURITY: Prevent Windows from executing commands from current directory
-  // This must be set before ANY command execution to prevent PATH hijacking attacks
-  // See: https://docs.microsoft.com/en-us/windows/win32/api/processenv/nf-processenv-searchpathw
+  // 安全：防止 Windows 从当前目录解析并执行可执行文件（PATH 劫持）
+  // 必须在任何命令执行之前设置
+  // 参见 https://docs.microsoft.com/en-us/windows/win32/api/processenv/nf-processenv-searchpathw
   process.env.NoDefaultCurrentDirectoryInExePath = '1';
 
-  // Initialize warning handler early to catch warnings
+  // 尽早初始化警告处理器
   initializeWarningHandler();
   process.on('exit', () => {
     resetCursor();
   });
   process.on('SIGINT', () => {
-    // In print mode, print.ts registers its own SIGINT handler that aborts
-    // the in-flight query and calls gracefulShutdown; skip here to avoid
-    // preempting it with a synchronous process.exit().
+    // -p 模式下 print.ts 会注册 SIGINT：中止在途请求并 gracefulShutdown；
+    // 此处勿用同步 process.exit() 抢先生效。
     if (process.argv.includes('-p') || process.argv.includes('--print')) {
       return;
     }
@@ -606,9 +605,8 @@ export async function main() {
   });
   profileCheckpoint('main_warning_handler_initialized');
 
-  // Check for cc:// or cc+unix:// URL in argv — rewrite so the main command
-  // handles it, giving the full interactive TUI instead of a stripped-down subcommand.
-  // For headless (-p), we rewrite to the internal `open` subcommand.
+  // argv 中的 cc:// 或 cc+unix://：改写为走主命令以使用完整交互 TUI，而非精简子命令
+  // 无头 (-p) 时改写为内部 `open` 子命令
   if (feature('DIRECT_CONNECT')) {
     const rawCliArgs = process.argv.slice(2);
     const ccIdx = rawCliArgs.findIndex(a => a.startsWith('cc://') || a.startsWith('cc+unix://'));
@@ -620,7 +618,7 @@ export async function main() {
       const parsed = parseConnectUrl(ccUrl);
       _pendingConnect.dangerouslySkipPermissions = rawCliArgs.includes('--dangerously-skip-permissions');
       if (rawCliArgs.includes('-p') || rawCliArgs.includes('--print')) {
-        // Headless: rewrite to internal `open` subcommand
+        // 无头：改写为内部 `open` 子命令
         const stripped = rawCliArgs.filter((_, i) => i !== ccIdx);
         const dspIdx = stripped.indexOf('--dangerously-skip-permissions');
         if (dspIdx !== -1) {
@@ -628,7 +626,7 @@ export async function main() {
         }
         process.argv = [process.argv[0]!, process.argv[1]!, 'open', ccUrl, ...stripped];
       } else {
-        // Interactive: strip cc:// URL and flags, run main command
+        // 交互：去掉 cc:// 与相关 flag，走主命令
         _pendingConnect.url = parsed.serverUrl;
         _pendingConnect.authToken = parsed.authToken;
         const stripped = rawCliArgs.filter((_, i) => i !== ccIdx);
@@ -641,9 +639,7 @@ export async function main() {
     }
   }
 
-  // Handle deep link URIs early — this is invoked by the OS protocol handler
-  // and should bail out before full init since it only needs to parse the URI
-  // and open a terminal.
+  // 尽早处理深度链接 URI（系统协议处理器拉起）：只需解析 URI 并打开终端，应在完整 init 前退出
   if (feature('LODESTONE')) {
     const handleUriIdx = process.argv.indexOf('--handle-uri');
     if (handleUriIdx !== -1 && process.argv[handleUriIdx + 1]) {
@@ -659,10 +655,9 @@ export async function main() {
       process.exit(exitCode);
     }
 
-    // macOS URL handler: when LaunchServices launches our .app bundle, the
-    // URL arrives via Apple Event (not argv). LaunchServices overwrites
-    // __CFBundleIdentifier to the launching bundle's ID, which is a precise
-    // positive signal — cheaper than importing and guessing with heuristics.
+    // macOS URL 处理：LaunchServices 启动 .app 时 URL 经 Apple Event 到达（非 argv）。
+    // LaunchServices 会将 __CFBundleIdentifier 设为启动 bundle ID，是可靠正向信号，
+    // 比再 import 一堆启发式判断更轻。
     if (process.platform === 'darwin' && process.env.__CFBundleIdentifier === 'com.anthropic.claude-code-url-handler') {
       const {
         enableConfigs
@@ -676,41 +671,35 @@ export async function main() {
     }
   }
 
-  // `claude assistant [sessionId]` — stash and strip so the main
-  // command handles it, giving the full interactive TUI. Position-0 only
-  // (matching the ssh pattern below) — indexOf would false-positive on
-  // `claude -p "explain assistant"`. Root-flag-before-subcommand
-  // (e.g. `--debug assistant`) falls through to the stub, which
-  // prints usage.
+  // `claude assistant [sessionId]` — 暂存并从 argv 剥除，让主命令走完整交互 TUI。
+  // 仅位置 0（与下方 ssh 一致）；用 indexOf 会误匹配 `claude -p "explain assistant"`。
+  // 根级 flag 在子命令前（如 `--debug assistant`）会落到 stub 打印用法。
   if (feature('KAIROS') && _pendingAssistantChat) {
     const rawArgs = process.argv.slice(2);
     if (rawArgs[0] === 'assistant') {
       const nextArg = rawArgs[1];
       if (nextArg && !nextArg.startsWith('-')) {
         _pendingAssistantChat.sessionId = nextArg;
-        rawArgs.splice(0, 2); // drop 'assistant' and sessionId
+        rawArgs.splice(0, 2); // 去掉 assistant 与 sessionId
         process.argv = [process.argv[0]!, process.argv[1]!, ...rawArgs];
       } else if (!nextArg) {
         _pendingAssistantChat.discover = true;
-        rawArgs.splice(0, 1); // drop 'assistant'
+        rawArgs.splice(0, 1); // 去掉 assistant
         process.argv = [process.argv[0]!, process.argv[1]!, ...rawArgs];
       }
-      // else: `claude assistant --help` → fall through to stub
+      // 否则：`claude assistant --help` 等落到 stub
     }
   }
 
-  // `claude ssh <host> [dir]` — strip from argv so the main command handler
-  // runs (full interactive TUI), stash the host/dir for the REPL branch at
-  // ~line 3720 to pick up. Headless (-p) mode not supported in v1: SSH
-  // sessions need the local REPL to drive them (interrupt, permissions).
+  // `claude ssh <host> [dir]` — 从 argv 剥除，主命令处理器跑完整交互 TUI；
+  // host/cwd 暂存供后续 REPL 分支（约 3720 行）读取。v1 不支持 SSH + 无头 (-p)：
+  // SSH 需本地 REPL 驱动（中断、权限等）。
   if (feature('SSH_REMOTE') && _pendingSSH) {
     const rawCliArgs = process.argv.slice(2);
-    // SSH-specific flags can appear before the host positional (e.g.
-    // `ssh --permission-mode auto host /tmp` — standard POSIX flags-before-
-    // positionals). Pull them all out BEFORE checking whether a host was
-    // given, so `claude ssh --permission-mode auto host` and `claude ssh host
-    // --permission-mode auto` are equivalent. The host check below only needs
-    // to guard against `-h`/`--help` (which commander should handle).
+    // SSH 专用 flag 可出现在 host 位置参数之前（POSIX：flag 先于位置参数）。
+    // 须在判断是否给出 host 之前全部抽出，使
+    // `claude ssh --permission-mode auto host` 与 `claude ssh host --permission-mode auto` 等价。
+    // 下方 host 判断只需排除 -h/--help（由 commander 处理）。
     if (rawCliArgs[0] === 'ssh') {
       const localIdx = rawCliArgs.indexOf('--local');
       if (localIdx !== -1) {
@@ -732,10 +721,10 @@ export async function main() {
         _pendingSSH.permissionMode = rawCliArgs[pmEqIdx]!.split('=')[1];
         rawCliArgs.splice(pmEqIdx, 1);
       }
-      // Forward session-resume + model flags to the remote CLI's initial spawn.
-      // --continue/-c and --resume <uuid> operate on the REMOTE session history
-      // (which persists under the remote's ~/.claude/projects/<cwd>/).
-      // --model controls which model the remote uses.
+      // 将会话恢复与模型 flag 转发到远程 CLI 的首次 spawn。
+      // --continue/-c、--resume <uuid> 作用于远程会话历史（位于远端 ~/.claude/projects/<cwd>/）。
+      // --model 指定远程使用的模型。
+      /** 从 rawCliArgs 抽出指定 flag（及可选值）并记入 extraCliArgs */
       const extractFlag = (flag: string, opts: {
         hasValue?: boolean;
         as?: string;
@@ -768,12 +757,10 @@ export async function main() {
         hasValue: true
       });
     }
-    // After pre-extraction, any remaining dash-arg at [1] is either -h/--help
-    // (commander handles) or an unknown-to-ssh flag (fall through to commander
-    // so it surfaces a proper error). Only a non-dash arg is the host.
+    // 预提取后，若 [1] 仍以 - 开头则为 -h/--help（commander）或未知 ssh flag（交给 commander 报错）；非 - 开头才是 host。
     if (rawCliArgs[0] === 'ssh' && rawCliArgs[1] && !rawCliArgs[1].startsWith('-')) {
       _pendingSSH.host = rawCliArgs[1];
-      // Optional positional cwd.
+      // 可选的位置参数：工作目录
       let consumed = 2;
       if (rawCliArgs[2] && !rawCliArgs[2].startsWith('-')) {
         _pendingSSH.cwd = rawCliArgs[2];
@@ -781,40 +768,38 @@ export async function main() {
       }
       const rest = rawCliArgs.slice(consumed);
 
-      // Headless (-p) mode is not supported with SSH in v1 — reject early
-      // so the flag doesn't silently cause local execution.
+      // v1 不支持 SSH + 无头 (-p)，尽早拒绝，避免 flag 被静默忽略后走本地执行
       if (rest.includes('-p') || rest.includes('--print')) {
         process.stderr.write('Error: headless (-p/--print) mode is not supported with claude ssh\n');
         gracefulShutdownSync(1);
         return;
       }
 
-      // Rewrite argv so the main command sees remaining flags but not `ssh`.
+      // 改写 argv：主命令看到剩余 flag，但不再含 `ssh` 子命令名
       process.argv = [process.argv[0]!, process.argv[1]!, ...rest];
     }
   }
 
-  // Check for -p/--print and --init-only flags early to set isInteractiveSession before init()
-  // This is needed because telemetry initialization calls auth functions that need this flag
+  // 尽早识别 -p/--print、--init-only，在 init() 前确定是否交互（遥测/鉴权依赖该状态）
   const cliArgs = process.argv.slice(2);
   const hasPrintFlag = cliArgs.includes('-p') || cliArgs.includes('--print');
   const hasInitOnlyFlag = cliArgs.includes('--init-only');
   const hasSdkUrl = cliArgs.some(arg => arg.startsWith('--sdk-url'));
   const isNonInteractive = hasPrintFlag || hasInitOnlyFlag || hasSdkUrl || !process.stdout.isTTY;
 
-  // Stop capturing early input for non-interactive modes
+  // 非交互模式停止捕获早期输入
   if (isNonInteractive) {
     stopCapturingEarlyInput();
   }
 
-  // Set simplified tracking fields
+  // 写入简化的交互状态跟踪字段
   const isInteractive = !isNonInteractive;
   setIsInteractive(isInteractive);
 
-  // Initialize entrypoint based on mode - needs to be set before any event is logged
+  // 按模式设置入口；须在记录任何分析事件之前完成
   initializeEntrypoint(isNonInteractive);
 
-  // Determine client type
+  // 推断客户端类型
   const clientType = (() => {
     if (isEnvTruthy(process.env.GITHUB_ACTIONS)) return 'github-action';
     if (process.env.CLAUDE_CODE_ENTRYPOINT === 'sdk-ts') return 'sdk-typescript';
@@ -824,7 +809,7 @@ export async function main() {
     if (process.env.CLAUDE_CODE_ENTRYPOINT === 'local-agent') return 'local-agent';
     if (process.env.CLAUDE_CODE_ENTRYPOINT === 'claude-desktop') return 'claude-desktop';
 
-    // Check if session-ingress token is provided (indicates remote session)
+    // 存在 session-ingress token 时表示远程会话
     const hasSessionIngressToken = process.env.CLAUDE_CODE_SESSION_ACCESS_TOKEN || process.env.CLAUDE_CODE_WEBSOCKET_AUTH_FILE_DESCRIPTOR;
     if (process.env.CLAUDE_CODE_ENTRYPOINT === 'remote' || hasSessionIngressToken) {
       return 'remote';
@@ -836,27 +821,28 @@ export async function main() {
   if (previewFormat === 'markdown' || previewFormat === 'html') {
     setQuestionPreviewFormat(previewFormat);
   } else if (!clientType.startsWith('sdk-') &&
-  // Desktop and CCR pass previewFormat via toolConfig; when the feature is
-  // gated off they pass undefined — don't override that with markdown.
+  // 桌面版与 CCR 通过 toolConfig 传 previewFormat；特性关闭时为 undefined，勿强行设为 markdown
   clientType !== 'claude-desktop' && clientType !== 'local-agent' && clientType !== 'remote') {
     setQuestionPreviewFormat('markdown');
   }
 
-  // Tag sessions created via `claude remote-control` so the backend can identify them
+  // 标记经 `claude remote-control` 创建的会话，供后端识别
   if (process.env.CLAUDE_CODE_ENVIRONMENT_KIND === 'bridge') {
     setSessionSource('remote-control');
   }
   profileCheckpoint('main_client_type_determined');
 
-  // Parse and load settings flags early, before init()
+  // init() 前再次确保设置类 flag 已解析（与上文 eager 一致）
   eagerLoadSettings();
   profileCheckpoint('main_before_run');
   await run();
   profileCheckpoint('main_after_run');
 }
+
+/** 在非 TTY stdin 下拼接提示与已读 stdin；stream-json 时可直接返回 stdin 流 */
 async function getInputPrompt(prompt: string, inputFormat: 'text' | 'stream-json'): Promise<string | AsyncIterable<string>> {
   if (!process.stdin.isTTY &&
-  // Input hijacking breaks MCP.
+  // 抢占 stdin 会破坏 MCP
   !process.argv.includes('mcp')) {
     if (inputFormat === 'stream-json') {
       return process.stdin;
@@ -867,11 +853,8 @@ async function getInputPrompt(prompt: string, inputFormat: 'text' | 'stream-json
       data += chunk;
     };
     process.stdin.on('data', onData);
-    // If no data arrives in 3s, stop waiting and warn. Stdin is likely an
-    // inherited pipe from a parent that isn't writing (subprocess spawned
-    // without explicit stdin handling). 3s covers slow producers like curl,
-    // jq on large files, python with import overhead. The warning makes
-    // silent data loss visible for the rare producer that's slower still.
+    // 3 秒内无数据则停止等待并警告：stdin 多为父进程继承管道未写入（子进程未显式处理 stdin）。
+    // 3 秒可覆盖 curl、大文件 jq、Python 导入等较慢生产者；更慢场景需用户显式重定向。
     const timedOut = await peekForStdinData(process.stdin, 3000);
     process.stdin.off('data', onData);
     if (timedOut) {
@@ -881,16 +864,19 @@ async function getInputPrompt(prompt: string, inputFormat: 'text' | 'stream-json
   }
   return prompt;
 }
+
+/** 配置 Commander、注册子命令与默认 action，解析 argv 并执行对应逻辑 */
 async function run(): Promise<CommanderCommand> {
   profileCheckpoint('run_function_start');
 
-  // Create help config that sorts options by long option name.
-  // Commander supports compareOptions at runtime but @commander-js/extra-typings
-  // doesn't include it in the type definitions, so we use Object.assign to add it.
+  // 生成按长选项名字母序排序的帮助配置。
+  // Commander 运行时支持 compareOptions，但 @commander-js/extra-typings 类型未声明，故用 Object.assign 注入。
+  /** 返回带子命令/选项排序及 compareOptions 的帮助配置对象 */
   function createSortedHelpConfig(): {
     sortSubcommands: true;
     sortOptions: true;
   } {
+    /** 从 Option 得到用于字母序排序的键（优先长选项名，否则短选项） */
     const getOptionSortKey = (opt: Option): string => opt.long?.replace(/^--/, '') ?? opt.short?.replace(/^-/, '') ?? '';
     return Object.assign({
       sortSubcommands: true,
@@ -902,46 +888,37 @@ async function run(): Promise<CommanderCommand> {
   const program = new CommanderCommand().configureHelp(createSortedHelpConfig()).enablePositionalOptions();
   profileCheckpoint('run_commander_initialized');
 
-  // Use preAction hook to run initialization only when executing a command,
-  // not when displaying help. This avoids the need for env variable signaling.
+  // 使用 preAction：仅在真正执行子命令时初始化，展示 help 时不跑，避免用环境变量打信号
   program.hook('preAction', async thisCommand => {
     profileCheckpoint('preAction_start');
-    // Await async subprocess loads started at module evaluation (lines 12-20).
-    // Nearly free — subprocesses complete during the ~135ms of imports above.
-    // Must resolve before init() which triggers the first settings read
-    // (applySafeConfigEnvironmentVariables → getSettingsForSource('policySettings')
-    // → isRemoteManagedSettingsEligible → sync keychain reads otherwise ~65ms).
+    // 等待模块顶层（约 12–20 行）已启动的异步子进程加载完成；通常与上方 import 重叠、几乎无额外耗时。
+    // 必须在 init() 之前完成：init 会首次读设置（applySafeConfigEnvironmentVariables → getSettingsForSource('policySettings')
+    // → isRemoteManagedSettingsEligible → 否则同步读钥匙串约多 65ms）。
     await Promise.all([ensureMdmSettingsLoaded(), ensureKeychainPrefetchCompleted()]);
     profileCheckpoint('preAction_after_mdm');
     await init();
     profileCheckpoint('preAction_after_init');
 
-    // process.title on Windows sets the console title directly; on POSIX,
-    // terminal shell integration may mirror the process name to the tab.
-    // After init() so settings.json env can also gate this (gh-4765).
+    // Windows 上 process.title 直接设控制台标题；POSIX 上部分终端集成会把进程名同步到标签。
+    // 放在 init() 之后以便 settings.json 中的环境变量也能控制是否设置标题（gh-4765）。
     if (!isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_TERMINAL_TITLE)) {
       process.title = 'claude';
     }
 
-    // Attach logging sinks so subcommand handlers can use logEvent/logError.
-    // Before PR #11106 logEvent dispatched directly; after, events queue until
-    // a sink attaches. setup() attaches sinks for the default command, but
-    // subcommands (doctor, mcp, plugin, auth) never call setup() and would
-    // silently drop events on process.exit(). Both inits are idempotent.
+    // 挂载日志 sink，使子命令里 logEvent/logError 生效。
+    // PR #11106 后事件先入队直至 sink 挂载；默认命令路径的 setup() 会挂 sink，
+    // 但 doctor/mcp/plugin/auth 等子命令不走 setup()，不挂则 process.exit 时会静默丢事件。此处 init 幂等。
     const {
       initSinks
     } = await import('./utils/sinks.js');
     initSinks();
     profileCheckpoint('preAction_after_sinks');
 
-    // gh-33508: --plugin-dir is a top-level program option. The default
-    // action reads it from its own options destructure, but subcommands
-    // (plugin list, plugin install, mcp *) have their own actions and
-    // never see it. Wire it up here so getInlinePlugins() works everywhere.
-    // thisCommand.opts() is typed {} here because this hook is attached
-    // before .option('--plugin-dir', ...) in the chain — extra-typings
-    // builds the type as options are added. Narrow with a runtime guard;
-    // the collect accumulator + [] default guarantee string[] in practice.
+    // gh-33508：--plugin-dir 是顶层 program 选项。默认 action 从自身 options 解构读取，
+    // 但 plugin list/install、mcp * 等子命令各自 action 看不到顶层项，故在此统一写入，
+    // 保证 getInlinePlugins() 全局可用。
+    // hook 挂在 .option('--plugin-dir') 之前注册，extra-typings 中 thisCommand.opts() 常为 {}，
+    // 需运行时收窄；collect 累加器与 [] 默认值在实践中保证为 string[]。
     const pluginDir = thisCommand.getOptionValue('pluginDir');
     if (Array.isArray(pluginDir) && pluginDir.length > 0 && pluginDir.every(p => typeof p === 'string')) {
       setInlinePlugins(pluginDir);
@@ -950,28 +927,22 @@ async function run(): Promise<CommanderCommand> {
     runMigrations();
     profileCheckpoint('preAction_after_migrations');
 
-    // Load remote managed settings for enterprise customers (non-blocking)
-    // Fails open - if fetch fails, continues without remote settings
-    // Settings are applied via hot-reload when they arrive
-    // Must happen after init() to ensure config reading is allowed
+    // 企业客户远程托管设置（非阻塞）；拉取失败则降级无远程设置，到达后热更新应用。
+    // 须在 init() 之后，确保允许读本地配置。
     void loadRemoteManagedSettings();
     void loadPolicyLimits();
     profileCheckpoint('preAction_after_remote_settings');
 
-    // Load settings sync (non-blocking, fail-open)
-    // CLI: uploads local settings to remote (CCR download is handled by print.ts)
+    // 设置同步上传（非阻塞、失败开放）；CLI 侧上传本地设置到远端（CCR 下载在 print.ts）
     if (feature('UPLOAD_USER_SETTINGS')) {
       void import('./services/settingsSync/index.js').then(m => m.uploadUserSettingsInBackground());
     }
     profileCheckpoint('preAction_after_settings_sync');
   });
   program.name('claude').description(`Claude Code - starts an interactive session by default, use -p/--print for non-interactive output`).argument('[prompt]', 'Your prompt', String)
-  // Subcommands inherit helpOption via commander's copyInheritedSettings —
-  // setting it once here covers mcp, plugin, auth, and all other subcommands.
+  // 子命令通过 commander 的 copyInheritedSettings 继承 helpOption；此处设一次即可覆盖 mcp/plugin/auth 等
   .helpOption('-h, --help', 'Display help for command').option('-d, --debug [filter]', 'Enable debug mode with optional category filtering (e.g., "api,hooks" or "!1p,!file")', (_value: string | true) => {
-    // If value is provided, it will be the filter string
-    // If not provided but flag is present, value will be true
-    // The actual filtering is handled in debug.ts by parsing process.argv
+    // 若带参数则为过滤字符串；若仅有 flag 无参数则为 true；实际过滤在 debug.ts 中解析 process.argv
     return true;
   }).addOption(new Option('--debug-to-stderr', 'Enable debug mode (to stderr)').argParser(Boolean).hideHelp()).option('--debug-file <path>', 'Write debug logs to a specific file path (implicitly enables debug mode)', () => true).option('--verbose', 'Override verbose mode setting from config', () => true).option('-p, --print', 'Print response and exit (useful for pipes). Note: The workspace trust dialog is skipped when Claude is run with the -p mode. Only use this flag in directories you trust.', () => true).option('--bare', 'Minimal mode: skip hooks, LSP, plugin sync, attribution, auto-memory, background prefetches, keychain reads, and CLAUDE.md auto-discovery. Sets CLAUDE_CODE_SIMPLE=1. Anthropic auth is strictly ANTHROPIC_API_KEY or apiKeyHelper via --settings (OAuth and keychain are never read). 3P providers (Bedrock/Vertex/Foundry) use their own credentials. Skills still resolve via /skill-name. Explicitly provide context via: --system-prompt[-file], --append-system-prompt[-file], --add-dir (CLAUDE.md dirs), --mcp-config, --settings, --agents, --plugin-dir.', () => true).addOption(new Option('--init', 'Run Setup hooks with init trigger, then continue').hideHelp()).addOption(new Option('--init-only', 'Run Setup and SessionStart:startup hooks, then exit').hideHelp()).addOption(new Option('--maintenance', 'Run Setup hooks with maintenance trigger, then continue').hideHelp()).addOption(new Option('--output-format <format>', 'Output format (only works with --print): "text" (default), "json" (single result), or "stream-json" (realtime streaming)').choices(['text', 'json', 'stream-json'])).addOption(new Option('--json-schema <schema>', 'JSON Schema for structured output validation. ' + 'Example: {"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}').argParser(String)).option('--include-hook-events', 'Include all hook lifecycle events in the output stream (only works with --output-format=stream-json)', () => true).option('--include-partial-messages', 'Include partial message chunks as they arrive (only works with --print and --output-format=stream-json)', () => true).addOption(new Option('--input-format <format>', 'Input format (only works with --print): "text" (default), or "stream-json" (realtime streaming input)').choices(['text', 'stream-json'])).option('--mcp-debug', '[DEPRECATED. Use --debug instead] Enable MCP debug mode (shows MCP server errors)', () => true).option('--dangerously-skip-permissions', 'Bypass all permission checks. Recommended only for sandboxes with no internet access.', () => true).option('--allow-dangerously-skip-permissions', 'Enable bypassing all permission checks as an option, without it being enabled by default. Recommended only for sandboxes with no internet access.', () => true).addOption(new Option('--thinking <mode>', 'Thinking mode: enabled (equivalent to adaptive), disabled').choices(['enabled', 'adaptive', 'disabled']).hideHelp()).addOption(new Option('--max-thinking-tokens <tokens>', '[DEPRECATED. Use --thinking instead for newer models] Maximum number of thinking tokens (only works with --print)').argParser(Number).hideHelp()).addOption(new Option('--max-turns <turns>', 'Maximum number of agentic turns in non-interactive mode. This will early exit the conversation after the specified number of turns. (only works with --print)').argParser(Number).hideHelp()).addOption(new Option('--max-budget-usd <amount>', 'Maximum dollar amount to spend on API calls (only works with --print)').argParser(value => {
     const amount = Number(value);
@@ -989,7 +960,7 @@ async function run(): Promise<CommanderCommand> {
     const n = Number(v);
     return Number.isFinite(n) ? n : undefined;
   }).hideHelp()).option('--from-pr [value]', 'Resume a session linked to a PR by PR number/URL, or open interactive picker with optional search term', value => value || true).option('--no-session-persistence', 'Disable session persistence - sessions will not be saved to disk and cannot be resumed (only works with --print)').addOption(new Option('--resume-session-at <message id>', 'When resuming, only messages up to and including the assistant message with <message.id> (use with --resume in print mode)').argParser(String).hideHelp()).addOption(new Option('--rewind-files <user-message-id>', 'Restore files to state at the specified user message and exit (requires --resume)').hideHelp())
-  // @[MODEL LAUNCH]: Update the example model ID in the --model help text.
+  // @[MODEL LAUNCH]：更新 --model 帮助文案中的示例模型 ID
   .option('--model <model>', `Model for the current session. Provide an alias for the latest model (e.g. 'sonnet' or 'opus') or a model's full name (e.g. 'claude-sonnet-4-6').`).addOption(new Option('--effort <level>', `Effort level for the current session (low, medium, high, max)`).argParser((rawValue: string) => {
     const value = rawValue.toLowerCase();
     const allowed = ['low', 'medium', 'high', 'max'];
@@ -998,24 +969,21 @@ async function run(): Promise<CommanderCommand> {
     }
     return value;
   })).option('--agent <agent>', `Agent for the current session. Overrides the 'agent' setting.`).option('--betas <betas...>', 'Beta headers to include in API requests (API key users only)').option('--fallback-model <model>', 'Enable automatic fallback to specified model when default model is overloaded (only works with --print)').addOption(new Option('--workload <tag>', 'Workload tag for billing-header attribution (cc_workload). Process-scoped; set by SDK daemon callers that spawn subprocesses for cron work. (only works with --print)').hideHelp()).option('--settings <file-or-json>', 'Path to a settings JSON file or a JSON string to load additional settings from').option('--add-dir <directories...>', 'Additional directories to allow tool access to').option('--ide', 'Automatically connect to IDE on startup if exactly one valid IDE is available', () => true).option('--strict-mcp-config', 'Only use MCP servers from --mcp-config, ignoring all other MCP configurations', () => true).option('--session-id <uuid>', 'Use a specific session ID for the conversation (must be a valid UUID)').option('-n, --name <name>', 'Set a display name for this session (shown in /resume and terminal title)').option('--agents <json>', 'JSON object defining custom agents (e.g. \'{"reviewer": {"description": "Reviews code", "prompt": "You are a code reviewer"}}\')').option('--setting-sources <sources>', 'Comma-separated list of setting sources to load (user, project, local).')
-  // gh-33508: <paths...> (variadic) consumed everything until the next
-  // --flag. `claude --plugin-dir /path mcp add --transport http` swallowed
-  // `mcp` and `add` as paths, then choked on --transport as an unknown
-  // top-level option. Single-value + collect accumulator means each
-  // --plugin-dir takes exactly one arg; repeat the flag for multiple dirs.
+  // gh-33508：原先 <paths...> 可变参数会吞掉直到下一个 --flag 的所有 token，
+  // `claude --plugin-dir /path mcp add --transport http` 会把 mcp、add 当成路径，再把 --transport 当未知顶层选项。
+  // 改为单值 + collect：每个 --plugin-dir 只收一个参数，多目录需重复写 flag。
   .option('--plugin-dir <path>', 'Load plugins from a directory for this session only (repeatable: --plugin-dir A --plugin-dir B)', (val: string, prev: string[]) => [...prev, val], [] as string[]).option('--disable-slash-commands', 'Disable all skills', () => true).option('--chrome', 'Enable Claude in Chrome integration').option('--no-chrome', 'Disable Claude in Chrome integration').option('--file <specs...>', 'File resources to download at startup. Format: file_id:relative_path (e.g., --file file_abc:doc.txt file_def:img.png)').action(async (prompt, options) => {
     profileCheckpoint('action_handler_start');
 
-    // --bare = one-switch minimal mode. Sets SIMPLE so all the existing
-    // gates fire (CLAUDE.md, skills, hooks inside executeHooks, agent
-    // dir-walk). Must be set before setup() / any of the gated work runs.
+    // --bare：一键极简模式。设置 SIMPLE，使 CLAUDE.md、skills、executeHooks 内 hook、agent 目录扫描等门控生效。
+    // 须在 setup() 及任何受门控逻辑之前设置。
     if ((options as {
       bare?: boolean;
     }).bare) {
       process.env.CLAUDE_CODE_SIMPLE = '1';
     }
 
-    // Ignore "code" as a prompt - treat it the same as no prompt
+    // 将单独输入的 "code" 视为无 prompt（与未提供等价）
     if (prompt === 'code') {
       logEvent('tengu_code_prompt_ignored', {});
       // biome-ignore lint/suspicious/noConsole:: intentional console output
@@ -1023,44 +991,32 @@ async function run(): Promise<CommanderCommand> {
       prompt = undefined;
     }
 
-    // Log event for any single-word prompt
+    // 单词 prompt 打分析事件
     if (prompt && typeof prompt === 'string' && !/\s/.test(prompt) && prompt.length > 0) {
       logEvent('tengu_single_word_prompt', {
         length: prompt.length
       });
     }
 
-    // Assistant mode: when .claude/settings.json has assistant: true AND
-    // the tengu_kairos GrowthBook gate is on, force brief on. Permission
-    // mode is left to the user — settings defaultMode or --permission-mode
-    // apply as normal. REPL-typed messages already default to 'next'
-    // priority (messageQueueManager.enqueue) so they drain mid-turn between
-    // tool calls. SendUserMessage (BriefTool) is enabled via the brief env
-    // var. SleepTool stays disabled (its isEnabled() gates on proactive).
-    // kairosEnabled is computed once here and reused at the
-    // getAssistantSystemPromptAddendum() call site further down.
+    // 助手模式：.claude/settings.json 中 assistant: true 且 tengu_kairos 门控通过时强制 brief。
+    // 权限模式仍由用户决定（settings defaultMode 或 --permission-mode）。
+    // REPL 输入消息默认 'next' 优先级，可在工具调用间隙 drain；SendUserMessage（BriefTool）由 brief 环境变量启用；
+    // SleepTool 仍依赖 proactive 门控。kairosEnabled 在此算一次，下文 getAssistantSystemPromptAddendum 复用。
     //
-    // Trust gate: .claude/settings.json is attacker-controllable in an
-    // untrusted clone. We run ~1000 lines before showSetupScreens() shows
-    // the trust dialog, and by then we've already appended
-    // .claude/agents/assistant.md to the system prompt. Refuse to activate
-    // until the directory has been explicitly trusted.
+    // 信任门控：未信任克隆中 settings.json 可被攻击者控制。showSetupScreens 前已执行大量逻辑，
+    // 若未信任却已拼接 .claude/agents/assistant.md 到系统提示会有风险；须显式信任目录后才激活。
     let kairosEnabled = false;
     let assistantTeamContext: Awaited<ReturnType<NonNullable<typeof assistantModule>['initializeAssistantTeam']>> | undefined;
     if (feature('KAIROS') && (options as {
       assistant?: boolean;
     }).assistant && assistantModule) {
-      // --assistant (Agent SDK daemon mode): force the latch before
-      // isAssistantMode() runs below. The daemon has already checked
-      // entitlement — don't make the child re-check tengu_kairos.
+      // --assistant（Agent SDK 守护进程）：在下方 isAssistantMode() 前强制打开闩锁；
+      // 守护进程已校验权益，勿让子进程再查 tengu_kairos。
       assistantModule.markAssistantForced();
     }
     if (feature('KAIROS') && assistantModule?.isAssistantMode() &&
-    // Spawned teammates share the leader's cwd + settings.json, so
-    // isAssistantMode() is true for them too. --agent-id being set
-    // means we ARE a spawned teammate (extractTeammateOptions runs
-    // ~170 lines later so check the raw commander option) — don't
-    // re-init the team or override teammateMode/proactive/brief.
+    // 子队友共享 leader 的 cwd 与 settings.json，故 isAssistantMode() 对子进程也为 true。
+    // 已设 --agent-id 表示当前是子队友（extractTeammateOptions 在更后面），勿重复初始化队伍或覆盖 teammateMode/proactive/brief。
     !(options as {
       agentId?: unknown;
     }).agentId && kairosGate) {
@@ -1068,10 +1024,8 @@ async function run(): Promise<CommanderCommand> {
         // biome-ignore lint/suspicious/noConsole:: intentional console output
         console.warn(chalk.yellow('Assistant mode disabled: directory is not trusted. Accept the trust dialog and restart.'));
       } else {
-        // Blocking gate check — returns cached `true` instantly; if disk
-        // cache is false/missing, lazily inits GrowthBook and fetches fresh
-        // (max ~5s). --assistant skips the gate entirely (daemon is
-        // pre-entitled).
+        // 阻塞式门控：缓存为 true 时立即返回；否则懒加载 GrowthBook 拉最新（最多约 5s）。
+        // --assistant 完全跳过门控（守护进程已预授权）。
         kairosEnabled = assistantModule.isAssistantForced() || (await kairosGate.isKairosEnabled());
         if (kairosEnabled) {
           const opts = options as {
@@ -1079,10 +1033,8 @@ async function run(): Promise<CommanderCommand> {
           };
           opts.brief = true;
           setKairosActive(true);
-          // Pre-seed an in-process team so Agent(name: "foo") spawns
-          // teammates without TeamCreate. Must run BEFORE setup() captures
-          // the teammateMode snapshot (initializeAssistantTeam calls
-          // setCliTeammateModeOverride internally).
+          // 预置进程内队伍，使 Agent(name: "foo") 可直接 spawn 队友而无需 TeamCreate。
+          // 须在 setup() 捕获 teammateMode 快照之前执行（initializeAssistantTeam 内部会 setCliTeammateModeOverride）。
           assistantTeamContext = await assistantModule.initializeAssistantTeam();
         }
       }
@@ -1109,7 +1061,7 @@ async function run(): Promise<CommanderCommand> {
       seedEarlyInput(options.prefill);
     }
 
-    // Promise for file downloads - started early, awaited before REPL renders
+    // 文件下载 Promise：尽早启动，在 REPL 渲染前 await
     let fileDownloadPromise: Promise<DownloadResult[]> | undefined;
     const agentsJson = options.agents;
     const agentCli = options.agent;
@@ -1117,11 +1069,9 @@ async function run(): Promise<CommanderCommand> {
       process.env.CLAUDE_CODE_AGENT = agentCli;
     }
 
-    // NOTE: LSP manager initialization is intentionally deferred until after
-    // the trust dialog is accepted. This prevents plugin LSP servers from
-    // executing code in untrusted directories before user consent.
+    // 注意：LSP 管理器故意延后到用户接受信任对话框之后初始化，避免插件 LSP 在未信任目录提前执行代码。
 
-    // Extract these separately so they can be modified if needed
+    // 单独解构以便后续可能改写
     let outputFormat = options.outputFormat;
     let inputFormat = options.inputFormat;
     let verbose = options.verbose ?? getGlobalConfig().verbose;
@@ -1130,10 +1080,10 @@ async function run(): Promise<CommanderCommand> {
     const initOnly = options.initOnly ?? false;
     const maintenance = options.maintenance ?? false;
 
-    // Extract disable slash commands flag
+    // 禁用 slash 命令（skills）
     const disableSlashCommands = options.disableSlashCommands || false;
 
-    // Extract tasks mode options (ant-only)
+    // tasks 模式选项（仅 ant 构建）
     const tasksOption = "external" === 'ant' && (options as {
       tasks?: boolean | string;
     }).tasks;
@@ -1142,30 +1092,29 @@ async function run(): Promise<CommanderCommand> {
       process.env.CLAUDE_CODE_TASK_LIST_ID = taskListId;
     }
 
-    // Extract worktree option
-    // worktree can be true (flag without value) or a string (custom name or PR reference)
+    // worktree：可为 true（无值 flag）或 string（自定义名或 PR 引用）
     const worktreeOption = isWorktreeModeEnabled() ? (options as {
       worktree?: boolean | string;
     }).worktree : undefined;
     let worktreeName = typeof worktreeOption === 'string' ? worktreeOption : undefined;
     const worktreeEnabled = worktreeOption !== undefined;
 
-    // Check if worktree name is a PR reference (#N or GitHub PR URL)
+    // worktree 名是否为 PR 引用（#N 或 GitHub PR URL）
     let worktreePRNumber: number | undefined;
     if (worktreeName) {
       const prNum = parsePRReference(worktreeName);
       if (prNum !== null) {
         worktreePRNumber = prNum;
-        worktreeName = undefined; // slug will be generated in setup()
+        worktreeName = undefined; // slug 在 setup() 中生成
       }
     }
 
-    // Extract tmux option (requires --worktree)
+    // tmux（依赖 --worktree）
     const tmuxEnabled = isWorktreeModeEnabled() && (options as {
       tmux?: boolean;
     }).tmux === true;
 
-    // Validate tmux option
+    // 校验 tmux 与平台
     if (tmuxEnabled) {
       if (!worktreeEnabled) {
         process.stderr.write(chalk.red('Error: --tmux requires --worktree\n'));
@@ -1181,16 +1130,14 @@ async function run(): Promise<CommanderCommand> {
       }
     }
 
-    // Extract teammate options (for tmux-spawned agents)
-    // Declared outside the if block so it's accessible later for system prompt addendum
+    // 队友相关选项（tmux 拉起的 agent）；放在 if 外以便后面拼接系统提示追加内容
     let storedTeammateOpts: TeammateOptions | undefined;
     if (isAgentSwarmsEnabled()) {
-      // Extract agent identity options (for tmux-spawned agents)
-      // These replace the CLAUDE_CODE_* environment variables
+      // agent 身份选项（tmux 子 agent），用于替代 CLAUDE_CODE_* 环境变量
       const teammateOpts = extractTeammateOptions(options);
       storedTeammateOpts = teammateOpts;
 
-      // If any teammate identity option is provided, all three required ones must be present
+      // 三者任一则必须三者俱全
       const hasAnyTeammateOpt = teammateOpts.agentId || teammateOpts.agentName || teammateOpts.teamName;
       const hasAllRequiredTeammateOpts = teammateOpts.agentId && teammateOpts.agentName && teammateOpts.teamName;
       if (hasAnyTeammateOpt && !hasAllRequiredTeammateOpts) {
@@ -1198,7 +1145,7 @@ async function run(): Promise<CommanderCommand> {
         process.exit(1);
       }
 
-      // If teammate identity is provided via CLI, set up dynamicTeamContext
+      // CLI 提供完整队友身份时设置 dynamicTeamContext
       if (teammateOpts.agentId && teammateOpts.agentName && teammateOpts.teamName) {
         getTeammateUtils().setDynamicTeamContext?.({
           agentId: teammateOpts.agentId,
@@ -1210,82 +1157,74 @@ async function run(): Promise<CommanderCommand> {
         });
       }
 
-      // Set teammate mode CLI override if provided
-      // This must be done before setup() captures the snapshot
+      // 队友模式 CLI 覆盖（须在 setup() 拍快照前设置）
       if (teammateOpts.teammateMode) {
         getTeammateModeSnapshot().setCliTeammateModeOverride?.(teammateOpts.teammateMode);
       }
     }
 
-    // Extract remote sdk options
+    // 远程 SDK --sdk-url
     const sdkUrl = (options as {
       sdkUrl?: string;
     }).sdkUrl ?? undefined;
 
-    // Allow env var to enable partial messages (used by sandbox gateway for baku)
+    // 环境变量可强制开启 partial messages（如 sandbox gateway / baku）
     const effectiveIncludePartialMessages = includePartialMessages || isEnvTruthy(process.env.CLAUDE_CODE_INCLUDE_PARTIAL_MESSAGES);
 
-    // Enable all hook event types when explicitly requested via SDK option
-    // or when running in CLAUDE_CODE_REMOTE mode (CCR needs them).
-    // Without this, only SessionStart and Setup events are emitted.
+    // SDK 显式要求或 CLAUDE_CODE_REMOTE（CCR）下启用全部 hook 事件类型；否则仅 SessionStart 与 Setup
     if (includeHookEvents || isEnvTruthy(process.env.CLAUDE_CODE_REMOTE)) {
       setAllHookEventsEnabled(true);
     }
 
-    // Auto-set input/output formats, verbose mode, and print mode when SDK URL is provided
+    // 提供 SDK URL 时自动设置流式 JSON 输入输出、verbose 与 print（除非用户已显式指定）
     if (sdkUrl) {
-      // If SDK URL is provided, automatically use stream-json formats unless explicitly set
+      // 未显式指定输入格式则用 stream-json
       if (!inputFormat) {
         inputFormat = 'stream-json';
       }
       if (!outputFormat) {
         outputFormat = 'stream-json';
       }
-      // Auto-enable verbose mode unless explicitly disabled or already set
+      // 未显式传 verbose 则打开
       if (options.verbose === undefined) {
         verbose = true;
       }
-      // Auto-enable print mode unless explicitly disabled
+      // 未显式关闭 print 则打开
       if (!options.print) {
         print = true;
       }
     }
 
-    // Extract teleport option
+    // teleport
     const teleport = (options as {
       teleport?: string | true;
     }).teleport ?? null;
 
-    // Extract remote option (can be true if no description provided, or a string)
+    // remote：可为 true（无描述）或 string
     const remoteOption = (options as {
       remote?: string | true;
     }).remote;
     const remote = remoteOption === true ? '' : remoteOption ?? null;
 
-    // Extract --remote-control / --rc flag (enable bridge in interactive session)
+    // --remote-control / --rc（交互会话中启用 bridge）
     const remoteControlOption = (options as {
       remoteControl?: string | true;
     }).remoteControl ?? (options as {
       rc?: string | true;
     }).rc;
-    // Actual bridge check is deferred to after showSetupScreens() so that
-    // trust is established and GrowthBook has auth headers.
+    // 实际是否启用 bridge 延后到 showSetupScreens() 之后，以便已建立信任且 GrowthBook 带鉴权头
     let remoteControl = false;
     const remoteControlName = typeof remoteControlOption === 'string' && remoteControlOption.length > 0 ? remoteControlOption : undefined;
 
-    // Validate session ID if provided
+    // 校验 session-id
     if (sessionId) {
-      // Check for conflicting flags
-      // --session-id can be used with --continue or --resume when --fork-session is also provided
-      // (to specify a custom ID for the forked session)
+      // 与 --continue/--resume 同时使用时须带 --fork-session（为分叉会话指定自定义 ID）
       if ((options.continue || options.resume) && !options.forkSession) {
         process.stderr.write(chalk.red('Error: --session-id can only be used with --continue or --resume if --fork-session is also specified.\n'));
         process.exit(1);
       }
 
-      // When --sdk-url is provided (bridge/remote mode), the session ID is a
-      // server-assigned tagged ID (e.g. "session_local_01...") rather than a
-      // UUID. Skip UUID validation and local existence checks in that case.
+      // --sdk-url（bridge/remote）下会话 ID 为服务端标签 ID 而非 UUID，跳过 UUID 校验与本地占用检查
       if (!sdkUrl) {
         const validatedSessionId = validateUuid(sessionId);
         if (!validatedSessionId) {
@@ -1293,7 +1232,7 @@ async function run(): Promise<CommanderCommand> {
           process.exit(1);
         }
 
-        // Check if session ID already exists
+        // 本地是否已有同名会话
         if (sessionIdExists(validatedSessionId)) {
           process.stderr.write(chalk.red(`Error: Session ID ${validatedSessionId} is already in use.\n`));
           process.exit(1);
@@ -1301,45 +1240,44 @@ async function run(): Promise<CommanderCommand> {
       }
     }
 
-    // Download file resources if specified via --file flag
+    // --file 指定的会话文件下载
     const fileSpecs = (options as {
       file?: string[];
     }).file;
     if (fileSpecs && fileSpecs.length > 0) {
-      // Get session ingress token (provided by EnvManager via CLAUDE_CODE_SESSION_ACCESS_TOKEN)
+      // EnvManager 通过 CLAUDE_CODE_SESSION_ACCESS_TOKEN 提供的 session ingress token
       const sessionToken = getSessionIngressAuthToken();
       if (!sessionToken) {
         process.stderr.write(chalk.red('Error: Session token required for file downloads. CLAUDE_CODE_SESSION_ACCESS_TOKEN must be set.\n'));
         process.exit(1);
       }
 
-      // Resolve session ID: prefer remote session ID, fall back to internal session ID
+      // 优先远程会话 ID，否则内部 session ID
       const fileSessionId = process.env.CLAUDE_CODE_REMOTE_SESSION_ID || getSessionId();
       const files = parseFileSpecs(fileSpecs);
       if (files.length > 0) {
-        // Use ANTHROPIC_BASE_URL if set (by EnvManager), otherwise use OAuth config
-        // This ensures consistency with session ingress API in all environments
+        // 有 ANTHROPIC_BASE_URL（EnvManager）则用其，否则 OAuth 配置，与会话入口 API 各环境一致
         const config: FilesApiConfig = {
           baseUrl: process.env.ANTHROPIC_BASE_URL || getOauthConfig().BASE_API_URL,
           oauthToken: sessionToken,
           sessionId: fileSessionId
         };
 
-        // Start download without blocking startup - await before REPL renders
+        // 不阻塞启动；在 REPL 渲染前再 await
         fileDownloadPromise = downloadSessionFiles(files, config);
       }
     }
 
-    // Get isNonInteractiveSession from state (was set before init())
+    // 状态中的非交互标记（init() 前已设置）
     const isNonInteractiveSession = getIsNonInteractiveSession();
 
-    // Validate that fallback model is different from main model
+    // 回退模型不能与主模型相同
     if (fallbackModel && options.model && fallbackModel === options.model) {
       process.stderr.write(chalk.red('Error: Fallback model cannot be the same as the main model. Please specify a different model for --fallback-model.\n'));
       process.exit(1);
     }
 
-    // Handle system prompt options
+    // 系统提示：--system-prompt / --system-prompt-file
     let systemPrompt = options.systemPrompt;
     if (options.systemPromptFile) {
       if (options.systemPrompt) {
@@ -1360,7 +1298,7 @@ async function run(): Promise<CommanderCommand> {
       }
     }
 
-    // Handle append system prompt options
+    // 追加系统提示：--append-* / --append-*-file
     let appendSystemPrompt = options.appendSystemPrompt;
     if (options.appendSystemPromptFile) {
       if (options.appendSystemPrompt) {
@@ -1381,7 +1319,7 @@ async function run(): Promise<CommanderCommand> {
       }
     }
 
-    // Add teammate-specific system prompt addendum for tmux teammates
+    // tmux 队友追加专用系统提示片段
     if (isAgentSwarmsEnabled() && storedTeammateOpts?.agentId && storedTeammateOpts?.agentName && storedTeammateOpts?.teamName) {
       const addendum = getTeammatePromptAddendum().TEAMMATE_SYSTEM_PROMPT_ADDENDUM;
       appendSystemPrompt = appendSystemPrompt ? `${appendSystemPrompt}\n\n${addendum}` : addendum;
@@ -4510,13 +4448,15 @@ Examples:
   await program.parseAsync(process.argv);
   profileCheckpoint('run_after_parse');
 
-  // Record final checkpoint for total_time calculation
+  // 记录最终打点供 total_time 计算
   profileCheckpoint('main_after_run');
 
-  // Log startup perf to Statsig (sampled) and output detailed report if enabled
+  // 将启动性能上报 Statsig（采样），并在开启时输出详细报告
   profileReport();
   return program;
 }
+
+/** 发送 tengu_init 分析事件，汇总会话启动时的 CLI/权限/模型等配置（失败时仅 logError） */
 async function logTenguInit({
   hasInitialPrompt,
   hasStdin,
@@ -4614,6 +4554,8 @@ async function logTenguInit({
     logError(error);
   }
 }
+
+/** 若 CLI 或环境变量启用 proactive，则激活 proactive 模块（来源：command） */
 function maybeActivateProactive(options: unknown): void {
   if ((feature('PROACTIVE') || feature('KAIROS')) && ((options as {
     proactive?: boolean;
@@ -4625,6 +4567,8 @@ function maybeActivateProactive(options: unknown): void {
     }
   }
 }
+
+/** 处理 --brief / CLAUDE_CODE_BRIEF：校验权益、设置 userMsgOptIn，并记录 tengu_brief_mode_enabled */
 function maybeActivateBrief(options: unknown): void {
   if (!(feature('KAIROS') || feature('KAIROS_BRIEF'))) return;
   const briefFlag = (options as {
@@ -4632,13 +4576,10 @@ function maybeActivateBrief(options: unknown): void {
   }).brief;
   const briefEnv = isEnvTruthy(process.env.CLAUDE_CODE_BRIEF);
   if (!briefFlag && !briefEnv) return;
-  // --brief / CLAUDE_CODE_BRIEF are explicit opt-ins: check entitlement,
-  // then set userMsgOptIn to activate the tool + prompt section. The env
-  // var also grants entitlement (isBriefEntitled() reads it), so setting
-  // CLAUDE_CODE_BRIEF=1 alone force-enables for dev/testing — no GB gate
-  // needed. initialIsBriefOnly reads getUserMsgOptIn() directly.
-  // Conditional require: static import would leak the tool name string
-  // into external builds via BriefTool.ts → prompt.ts.
+  // --brief / CLAUDE_CODE_BRIEF 为显式开通：先校验权益，再 setUserMsgOptIn 以启用工具与提示段落。
+  // 环境变量也参与权益判断（isBriefEntitled 会读），仅设 CLAUDE_CODE_BRIEF=1 可在开发/测试下强制开启，无需过 GrowthBook。
+  // initialIsBriefOnly 直接读 getUserMsgOptIn()。
+  // 条件 require：静态 import 可能经 BriefTool → prompt 把工具名泄漏到 external 构建。
   /* eslint-disable @typescript-eslint/no-require-imports */
   const {
     isBriefEntitled
@@ -4648,14 +4589,15 @@ function maybeActivateBrief(options: unknown): void {
   if (entitled) {
     setUserMsgOptIn(true);
   }
-  // Fire unconditionally once intent is seen: enabled=false captures the
-  // "user tried but was gated" failure mode in Datadog.
+  // 一旦检测到开通意向即打点：enabled=false 表示用户尝试但被门控拒绝，便于 Datadog 分析
   logEvent('tengu_brief_mode_enabled', {
     enabled: entitled,
     gated: !entitled,
     source: (briefEnv ? 'env' : 'flag') as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
   });
 }
+
+/** 向 TTY 写入显示光标序列（优先 stderr，否则 stdout） */
 function resetCursor() {
   const terminal = process.stderr.isTTY ? process.stderr : process.stdout.isTTY ? process.stdout : undefined;
   terminal?.write(SHOW_CURSOR);
@@ -4670,6 +4612,8 @@ type TeammateOptions = {
   teammateMode?: 'auto' | 'tmux' | 'in-process';
   agentType?: string;
 };
+
+/** 从 Commander 解析得到的 options 中安全提取队友相关字段 */
 function extractTeammateOptions(options: unknown): TeammateOptions {
   if (typeof options !== 'object' || options === null) {
     return {};

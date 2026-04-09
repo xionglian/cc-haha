@@ -7,10 +7,17 @@ export CALLER_DIR="$(pwd -W 2>/dev/null || pwd)"
 
 cd "$ROOT_DIR"
 
+# ~/.bashrc 等常设置 CI=true；auth 在无密钥时会对 CI 环境抛错。导出系统提示词只拼接本地文案，无需真实密钥。
+if [[ "${1:-}" == "--dump-system-prompt" ]]; then
+  unset CI
+fi
+
 # Force recovery CLI (simple readline REPL, no Ink TUI)
 if [[ "${CLAUDE_CODE_FORCE_RECOVERY_CLI:-0}" == "1" ]]; then
   exec bun --env-file=.env ./src/localRecoveryCli.ts "$@"
 fi
 
 # Default: full CLI with Ink TUI
-exec bun --env-file=.env ./src/entrypoints/cli.tsx "$@"
+# `bun:bundle` 的 feature('DUMP_SYSTEM_PROMPT') 仅在传入 --feature 时为真；否则
+# `--dump-system-prompt` 会落到 Commander 并报 unknown option。
+exec bun --env-file=.env --feature=DUMP_SYSTEM_PROMPT ./src/entrypoints/cli.tsx "$@"

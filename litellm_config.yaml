@@ -1,0 +1,27 @@
+# LiteLLM 代理配置（与 docs/third-party-models.md 一致）
+# 启动: ./scripts/start-litellm.sh
+# 或:  source .venv/bin/activate && litellm --config litellm_config.yaml --port 4000
+#
+# 详细 prompt / 返回：LITELLM_LOG=DEBUG 等价于命令行 --detailed_debug，日志里会打印
+# 「POST Request Sent from LiteLLM」（含 messages 等）以及 RAW RESPONSE。
+# 生产或敏感环境请改为 INFO/ERROR 或删掉下面 environment_variables，避免完整内容落日志。
+# 若只想调试单次请求，也可在请求体中加 "litellm_request_debug": true（见官方 debugging 文档）。
+
+# 日常启动建议 INFO；排查请求/响应可改为 DEBUG 或请求体中加 litellm_request_debug
+# 经 OpenAI 兼容上游（如 cursor-api-proxy）时必须走 chat/completions，不能走 /v1/responses
+environment_variables:
+  LITELLM_LOG: "INFO"
+  LITELLM_USE_CHAT_COMPLETIONS_URL_FOR_ANTHROPIC_MESSAGES: "true"
+
+model_list:
+  # 与 scripts/test-local-model.mjs 一致：上游 cursor-api-proxy 的 auto 路由（需先监听 8765）
+  - model_name: auto
+    litellm_params:
+      model: openai/auto
+      # 须含 /v1：与 OpenAI SDK / test-local-model.mjs 的 baseURL 一致，否则请求会落到 /chat/completions 导致 404
+      api_base: http://127.0.0.1:8765/v1
+      api_key: os.environ/CURSOR_BRIDGE_API_KEY
+
+litellm_settings:
+  # 丢弃 Anthropic 专有参数（thinking 等），避免下游 OpenAI 兼容接口报错
+  drop_params: true
